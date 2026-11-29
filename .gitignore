@@ -1,0 +1,16 @@
+# PHP / Laravel (see also src/.gitignore)
+src/vendor/
+.env
+.env.*
+!.env.example
+
+# Kubernetes / Helm
+charts/*/charts/
+*.tgz
+kubeconfig*
+
+# Misc
+*.key
+*.pem
+.idea/
+.vscode/

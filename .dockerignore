@@ -1,0 +1,13 @@
+*
+!Dockerfile
+!docker/
+!src/
+src/vendor/
+src/.env
+src/.env.*
+!src/.env.example
+src/storage/framework/**/*
+src/storage/logs/*
+src/bootstrap/cache/*.php
+src/.phpunit.cache
+src/database/*.sqlite

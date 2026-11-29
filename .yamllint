@@ -1,0 +1,27 @@
+---
+extends: default
+
+ignore: |
+  src/vendor/
+  # Helm templates are not plain YAML; checked by helm lint instead.
+  charts/*/templates/
+  charts/*/charts/
+  # Generated ciphertext, one long line per key.
+  deploy/**/sealedsecret-*.yaml
+
+rules:
+  line-length:
+    max: 160
+  truthy:
+    allowed-values: ["true", "false", "on"]
+    check-keys: false
+  comments:
+    min-spaces-from-content: 1
+  comments-indentation: false
+  braces:
+    max-spaces-inside: 1
+  document-start:
+    present: true
+  octal-values:
+    forbid-implicit-octal: true
+    forbid-explicit-octal: true

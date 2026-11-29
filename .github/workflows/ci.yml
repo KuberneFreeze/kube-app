@@ -1,0 +1,130 @@
+---
+# Tests, audits, then builds and pushes the image to the private GHCR registry.
+# - pull request : tests + audit + image scan (no push)
+# - push on main : same, then push ghcr.io/<owner>/kube-app:sha-<short>
+# - tag vX.Y.Z   : same, then push :X.Y.Z (and :X.Y.Z-faulty images get APP_FAULTY=true)
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PHP_VERSION: "8.4"
+  IMAGE: ghcr.io/${{ github.repository_owner }}/kube-app
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: src
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          tools: composer:2.11.3
+          coverage: none
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Audit dependencies (fails on any advisory or abandoned package)
+        run: composer audit --locked
+      - name: Check code style
+        run: vendor/bin/pint --test
+      - name: Run tests
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          php artisan test
+
+  lint-dockerfile:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
+        with:
+          dockerfile: Dockerfile
+
+  image:
+    needs: [test, lint-dockerfile]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=sha,prefix=sha-,enable={{is_default_branch}}
+      - name: Compute build arguments
+        id: args
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          version="0.0.0-${GITHUB_SHA::7}"
+          faulty=false
+          if [ "$REF_TYPE" = tag ]; then version="${REF_NAME#v}"; fi
+          case "$version" in *-faulty) faulty=true ;; esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "faulty=$faulty" >> "$GITHUB_OUTPUT"
+      - name: Build image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: kube-app:scan
+          build-args: |
+            VERSION=${{ steps.args.outputs.version }}
+            REVISION=${{ github.sha }}
+            APP_FAULTY=${{ steps.args.outputs.faulty }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Scan image (fails on fixable HIGH or CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: kube-app:scan
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Log in to GHCR
+        if: github.event_name == 'push'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push image
+        if: github.event_name == 'push'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VERSION=${{ steps.args.outputs.version }}
+            REVISION=${{ github.sha }}
+            APP_FAULTY=${{ steps.args.outputs.faulty }}
+          cache-from: type=gha
