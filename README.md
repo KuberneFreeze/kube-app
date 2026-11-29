@@ -45,6 +45,7 @@ docker build -t kube-app:dev --build-arg VERSION=0.0.0-dev .
 ## Publier une version
 
 ```bash
-git tag v1.0.0 && git push origin v1.0.0          # image ghcr.io/nhbakli/kube-app:1.0.0
-git tag v1.1.0-faulty && git push origin v1.1.0-faulty   # image de démo : readiness toujours en échec
+git tag -a v1.0.0 -m "v1.0.0" && git push origin v1.0.0   # build, push GHCR, puis déploiement par ArgoCD
 ```
+
+Rollout progressif, version défaillante, retour arrière, script de charge : [docs/release.md](docs/release.md).

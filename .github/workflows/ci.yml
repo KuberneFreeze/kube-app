@@ -2,7 +2,9 @@
 # Tests, audits, then builds and pushes the image to the private GHCR registry.
 # - pull request : tests + audit + image scan (no push)
 # - push on main : same, then push ghcr.io/<owner>/kube-app:sha-<short>
-# - tag vX.Y.Z   : same, then push :X.Y.Z (and :X.Y.Z-faulty images get APP_FAULTY=true)
+# - tag vX.Y.Z   : same, then push :X.Y.Z (and :X.Y.Z-faulty images get APP_FAULTY=true),
+#                  then the "release" job deploys it: commit of the new tag on main,
+#                  picked up by ArgoCD.
 name: ci
 
 on:
@@ -153,3 +155,37 @@ jobs:
             REVISION=${{ github.sha }}
             APP_FAULTY=${{ steps.args.outputs.faulty }}
           cache-from: type=gha
+
+  # GitOps release: the only change is the image tag of the prod overlay (and
+  # the chart appVersion). ArgoCD rolls it out progressively. A push made with
+  # GITHUB_TOKEN does not trigger this workflow again.
+  release:
+    needs: image
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: Set the deployed version
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: scripts/set-version.sh "${REF_NAME#v}"
+      - name: Commit and push to main
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore(release): deploy ${REF_NAME#v}"
+          for attempt in 1 2 3; do
+            git push origin HEAD:main && exit 0
+            echo "push rejected (attempt ${attempt}), rebasing on main"
+            git pull --rebase origin main
+          done
+          exit 1

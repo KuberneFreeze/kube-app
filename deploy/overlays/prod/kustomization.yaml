@@ -15,7 +15,7 @@ labels:
   - pairs:
       app.kubernetes.io/part-of: kube-app
     includeSelectors: false
-# Version deployed. Updated by the release workflow (.github/workflows/release.yml).
+# Version deployed. Updated by scripts/set-version.sh (release job of the CI).
 images:
   - name: ghcr.io/nhbakli/kube-app
     newTag: "0.1.0"

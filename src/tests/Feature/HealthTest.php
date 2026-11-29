@@ -40,6 +40,14 @@ class HealthTest extends TestCase
     }
 
     #[Test]
+    public function responses_carry_the_app_version(): void
+    {
+        config(['app.version' => '1.2.3']);
+
+        $this->get('/healthz')->assertHeader('X-App-Version', '1.2.3');
+    }
+
+    #[Test]
     public function probes_set_no_cookie(): void
     {
         $this->get('/healthz')->assertCookieMissing('laravel-session');

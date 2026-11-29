@@ -55,6 +55,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Application Version
+    |--------------------------------------------------------------------------
+    |
+    | Image version (set at build time), returned in the X-App-Version header
+    | so that a progressive rollout can be followed from the outside.
+    |
+    */
+
+    'version' => env('APP_VERSION', 'dev'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Counter Write Rate Limit
     |--------------------------------------------------------------------------
     |
