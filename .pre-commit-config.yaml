@@ -34,3 +34,12 @@ repos:
     rev: v0.11.0.1
     hooks:
       - id: shellcheck
+
+  - repo: local
+    hooks:
+      - id: manifests
+        name: lint, render and validate the chart and the overlays
+        entry: scripts/validate.sh
+        language: system
+        pass_filenames: false
+        files: ^(charts|deploy)/

@@ -1,0 +1,74 @@
+# Déploiement (Helm + GitOps)
+
+ArgoCD déploie `deploy/overlays/prod` dans le namespace `app`. L'Application `kube-app` est déclarée par kube-infra (`platform/app-onboarding`). Elle rend l'overlay avec le plugin `kustomize-envsubst`, qui remplace `${CLUSTER_DOMAIN}`.
+
+## Arborescence
+
+| Chemin | Rôle |
+|---|---|
+| `charts/kube-app/` | Chart de l'app. Dépendance `mysql-innodbcluster` 2.3.2 (chart officiel), vendorisée dans `charts/`. |
+| `deploy/base/` | Le chart avec les valeurs communes (`managedBy: argocd`, issuer prod). |
+| `deploy/overlays/prod/` | Domaine, tag de l'image, SealedSecrets du cluster. |
+| `scripts/validate.sh` | `helm lint`, rendu, kubeconform. Lancé en CI. |
+
+## Ce qui est déployé
+
+| Wave | Objet | Rôle |
+|---|---|---|
+| -1 | SealedSecrets `kube-app-env`, `kube-app-db-root`, `kube-app-db-backup`, `ghcr-pull` | `APP_KEY`, mots de passe, pull secret GHCR |
+| 0 | InnoDBCluster `kube-app` (1 serveur, 1 router), PVC sur `efs-nfs` | MySQL. ArgoCD attend qu'il soit `ONLINE`. |
+| 0 | ConfigMap, Service, Ingress TLS, PDB, NetworkPolicies, CronJob, PVC de sauvegarde | |
+| 1 | Job `kube-app-db-setup` (hook) | Crée la base `app` et les utilisateurs `app` et `backup` (idempotent) |
+| 2 | Job `kube-app-migrate` (hook) | `php artisan migrate --force` avec l'image de la version déployée |
+| 3 | Deployment `kube-app-web` | 2 replicas sur des nœuds différents, rolling update `maxUnavailable: 0` |
+
+L'app joint MySQL par le router : `kube-app.app.svc:3306`.
+
+## Sécurité
+
+- **Pods de l'app :** niveau `restricted`. Non root, rootfs en lecture seule, aucune capability, seccomp `RuntimeDefault`, pas de token de ServiceAccount.
+- **Réseau :** deny-all par défaut sur les pods de l'app.
+  - Les pods web n'acceptent que Traefik (namespace `ingress`), sur le port 8080.
+  - Les pods de l'app ne sortent que vers le DNS et le router MySQL.
+  - MySQL n'accepte que le namespace `app` et l'opérateur.
+- **Base de données :** l'utilisateur `app` n'a de droits que sur la base `app`. `backup` est en lecture seule. Le root sert uniquement au job `db-setup`.
+- **Mots de passe :** ils passent par un fichier d'options client dans `/tmp`, jamais sur la ligne de commande.
+
+## Vérifier
+
+```bash
+kubectl -n argocd get application kube-app          # Synced / Healthy
+kubectl -n app get innodbcluster,pods,pvc
+curl -s https://app.<ip-kube-1-avec-tirets>.sslip.io/api/counter/count
+```
+
+## Valider en local
+
+```bash
+scripts/validate.sh                       # domaine fictif
+helm template kube-app charts/kube-app -n app | less
+```
+
+Après un changement de dépendance : `helm dependency update charts/kube-app`, puis committer `Chart.lock` et `charts/kube-app/charts/*.tgz`.
+
+## Sauvegarde et restauration
+
+Le CronJob `kube-app-backup` tourne chaque jour à 02:00 (Europe/Paris). Il fait un `mysqldump --single-transaction` vers le PVC `kube-app-backup` (EFS), avec 7 jours de rétention. Ce PVC n'est jamais supprimé par ArgoCD ni par Helm.
+
+```bash
+# Sauvegarde immédiate
+kubectl -n app create job --from=cronjob/kube-app-backup backup-manual
+kubectl -n app logs job/backup-manual
+
+# Restauration : depuis un pod client qui monte le PVC
+kubectl -n app run restore --rm -it --restart=Never \
+  --image=container-registry.oracle.com/mysql/community-server:26.10.0 \
+  --overrides='{"spec":{"volumes":[{"name":"b","persistentVolumeClaim":{"claimName":"kube-app-backup"}}],
+    "containers":[{"name":"restore","image":"container-registry.oracle.com/mysql/community-server:26.10.0",
+    "command":["bash"],"stdin":true,"tty":true,"volumeMounts":[{"name":"b","mountPath":"/backup"}]}]}}'
+# dans le pod : ls /backup ; mysql -h kube-app -u root -p app < /backup/app-<date>.sql
+```
+
+## Secrets
+
+Les valeurs sont dans le vault de kube-infra (`vault_app_secrets`). Pour resceller : voir `kube-infra/docs/secrets.md`.

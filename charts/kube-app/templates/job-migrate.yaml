@@ -1,0 +1,44 @@
+{{- if .Values.migrations.enabled }}
+---
+# Applies the Laravel migrations of the version being deployed, before its
+# web pods start (wave 3). Migrations must stay backward compatible: the
+# previous version keeps serving during the rollout.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "kube-app.fullname" . }}-migrate
+  labels:
+    {{- include "kube-app.labels" (dict "ctx" . "component" "migrate") | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  backoffLimit: {{ .Values.migrations.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.migrations.activeDeadlineSeconds }}
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        {{- include "kube-app.labels" (dict "ctx" . "component" "migrate") | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ include "kube-app.fullname" . }}-app
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "kube-app.podSecurityContext" (dict "uid" 10001) | nindent 8 }}
+      containers:
+        - name: migrate
+          image: {{ include "kube-app.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["php", "artisan", "migrate", "--force", "--no-interaction"]
+          {{- include "kube-app.laravelEnv" . | nindent 10 }}
+          resources:
+            {{- toYaml .Values.migrations.resources | nindent 12 }}
+          securityContext:
+            {{- include "kube-app.containerSecurityContext" . | nindent 12 }}
+          volumeMounts:
+            {{- include "kube-app.laravelVolumeMounts" . | nindent 12 }}
+      volumes:
+        {{- include "kube-app.laravelVolumes" . | nindent 8 }}
+{{- end }}

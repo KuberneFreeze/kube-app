@@ -1,0 +1,15 @@
+---
+# A node drain never stops every web replica at once.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "kube-app.fullname" . }}-web
+  labels:
+    {{- include "kube-app.labels" (dict "ctx" . "component" "web") | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.pdb.minAvailable }}
+  # A pod that is not Ready (e.g. a faulty release) never blocks a drain.
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels:
+      {{- include "kube-app.selectorLabels" (dict "ctx" . "component" "web") | nindent 6 }}

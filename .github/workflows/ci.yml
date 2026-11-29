@@ -21,6 +21,10 @@ concurrency:
 env:
   PHP_VERSION: "8.4"
   IMAGE: ghcr.io/${{ github.repository_owner }}/kube-app
+  HELM_VERSION: v3.22.1
+  KUSTOMIZE_VERSION: v5.8.3
+  KUBECONFORM_VERSION: v0.8.0
+  KUBE_LINTER_IMAGE: stackrox/kube-linter:v0.8.3@sha256:f2bfce7879206d32f69ab6572c376f916643f54ca291ac38cf7d01ef591ff3f9
 
 jobs:
   test:
@@ -59,8 +63,29 @@ jobs:
         with:
           dockerfile: Dockerfile
 
+  manifests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install helm, kustomize and kubeconform
+        run: |
+          mkdir -p "$HOME/bin" && cd "$HOME/bin"
+          curl -fsSL "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" | tar xz --strip-components=1 linux-amd64/helm
+          kustomize_url="https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2F${KUSTOMIZE_VERSION}"
+          curl -fsSL "${kustomize_url}/kustomize_${KUSTOMIZE_VERSION}_linux_amd64.tar.gz" | tar xz
+          curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" | tar xz kubeconform
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+      - name: Lint, render and validate the chart and the overlays
+        run: scripts/validate.sh
+      - name: Check security and availability rules (kube-linter)
+        run: |
+          helm template kube-app charts/kube-app --namespace app > rendered.yaml
+          docker run --rm -v "$PWD:/w" "$KUBE_LINTER_IMAGE" lint /w/rendered.yaml
+
   image:
-    needs: [test, lint-dockerfile]
+    needs: [test, lint-dockerfile, manifests]
     runs-on: ubuntu-24.04
     permissions:
       contents: read

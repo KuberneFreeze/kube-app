@@ -1,0 +1,14 @@
+---
+# Neutral base: the kube-app chart with its default production values.
+# Cluster-specific settings (domain, image tag, secrets) live in the overlays.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+helmGlobals:
+  chartHome: ../../charts
+helmCharts:
+  - name: kube-app
+    releaseName: kube-app
+    namespace: app
+    # Explicit values file: kustomize may only read files below this folder.
+    valuesFile: values.yaml
+    skipTests: true

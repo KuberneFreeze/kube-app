@@ -3,6 +3,7 @@
 Application du projet Kube : un compteur Laravel avec MySQL, conteneurisé puis déployé en GitOps par ArgoCD sur le cluster de [`kube-infra`](https://github.com/NHBakli/KuberneFreeze).
 
 Source d'origine : `sample-app-master` (Laravel 8, docker-compose). Elle a été mise à jour et sécurisée : voir [docs/app.md](docs/app.md).
+Déploiement, sauvegardes, vérifications : [docs/deploy.md](docs/deploy.md).
 
 ## Contenu
 
@@ -10,7 +11,9 @@ Source d'origine : `sample-app-master` (Laravel 8, docker-compose). Elle a été
 |---|---|
 | `src/` | Code Laravel 13 (PHP 8.4). |
 | `Dockerfile`, `docker/` | Image multi-stage, non root, Apache sur 8080. |
-| `.github/workflows/` | CI : tests, audit, scan, push sur GHCR (privé). |
+| `charts/kube-app/` | Chart Helm : app + MySQL (chart officiel `mysql-innodbcluster`). |
+| `deploy/` | Base et overlays kustomize lus par ArgoCD. |
+| `.github/workflows/` | CI : tests, audit, validation des manifests, scan, push sur GHCR (privé). |
 
 ## API
 

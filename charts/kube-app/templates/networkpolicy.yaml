@@ -1,0 +1,93 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $dbPods := dict "mysql.oracle.com/cluster" .Release.Name }}
+---
+# Default deny (ingress and egress) for every application pod. The database
+# pods are managed by the MySQL Operator: see the policy below.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "kube-app.fullname" . }}-default-deny
+  labels:
+    {{- include "kube-app.labels" (dict "ctx" . "component" "network") | nindent 4 }}
+spec:
+  podSelector:
+    matchExpressions:
+      - key: mysql.oracle.com/cluster
+        operator: DoesNotExist
+  policyTypes: [Ingress, Egress]
+---
+# Every application pod may resolve names and reach the MySQL router.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "kube-app.fullname" . }}-to-database
+  labels:
+    {{- include "kube-app.labels" (dict "ctx" . "component" "network") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "kube-app.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- toYaml $dbPods | nindent 14 }}
+      ports:
+        # Router: classic protocol (3306 is mapped to 6446 by the Service).
+        - { port: 6446, protocol: TCP }
+        - { port: 6447, protocol: TCP }
+        - { port: 3306, protocol: TCP }
+---
+# The web pods accept traffic from the ingress controller only.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "kube-app.fullname" . }}-web-ingress
+  labels:
+    {{- include "kube-app.labels" (dict "ctx" . "component" "network") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "kube-app.selectorLabels" (dict "ctx" . "component" "web") | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicy.ingressNamespace }}
+      ports:
+        - { port: 8080, protocol: TCP }
+---
+# Database pods (server and router) accept connections from the pods of this
+# namespace and from the MySQL Operator only. Their egress stays open: the
+# operator sidecar talks to the Kubernetes API.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "kube-app.fullname" . }}-database-ingress
+  labels:
+    {{- include "kube-app.labels" (dict "ctx" . "component" "network") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- toYaml $dbPods | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicy.operatorNamespace }}
+{{- end }}

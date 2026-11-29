@@ -1,0 +1,84 @@
+{{- if .Values.dbSetup.enabled }}
+---
+# Creates the application database and users, then (re)sets their passwords
+# from the Secrets. Idempotent: runs at every ArgoCD sync, once the
+# InnoDBCluster is ONLINE (wave 0) and before the migrations (wave 2).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "kube-app.fullname" . }}-db-setup
+  labels:
+    {{- include "kube-app.labels" (dict "ctx" . "component" "db-setup") | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: {{ .Values.dbSetup.activeDeadlineSeconds }}
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        {{- include "kube-app.labels" (dict "ctx" . "component" "db-setup") | nindent 8 }}
+    spec:
+      restartPolicy: OnFailure
+      serviceAccountName: {{ include "kube-app.fullname" . }}-app
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "kube-app.podSecurityContext" (dict "uid" .Values.mysqlClient.uid) | nindent 8 }}
+      containers:
+        - name: db-setup
+          image: {{ .Values.mysqlClient.image }}
+          imagePullPolicy: IfNotPresent
+          command: ["/usr/bin/bash", "-c"]
+          args:
+            - |
+              set -euo pipefail
+              {{- include "kube-app.mysqlClientConfig" . | nindent 14 }}
+              until mysql --defaults-extra-file=/tmp/client.cnf -e 'SELECT 1' >/dev/null 2>&1; do
+                echo "waiting for MySQL at ${DB_HOST}:${DB_PORT}"
+                sleep 5
+              done
+              # Generated passwords are URL-safe (letters, digits, - and _).
+              mysql --defaults-extra-file=/tmp/client.cnf <<SQL
+              CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\`;
+              CREATE USER IF NOT EXISTS '${DB_USER}'@'%' IDENTIFIED BY '${DB_PASSWORD}';
+              ALTER USER '${DB_USER}'@'%' IDENTIFIED BY '${DB_PASSWORD}';
+              GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES
+                ON \`${DB_NAME}\`.* TO '${DB_USER}'@'%';
+              CREATE USER IF NOT EXISTS '${BACKUP_USER}'@'%' IDENTIFIED BY '${BACKUP_PASSWORD}';
+              ALTER USER '${BACKUP_USER}'@'%' IDENTIFIED BY '${BACKUP_PASSWORD}';
+              GRANT SELECT, SHOW VIEW, TRIGGER, EVENT, LOCK TABLES ON \`${DB_NAME}\`.* TO '${BACKUP_USER}'@'%';
+              SQL
+              echo "database ${DB_NAME}, users ${DB_USER} and ${BACKUP_USER} ready"
+          env:
+            {{- include "kube-app.mysqlClientEnv" (dict "ctx" . "user" "root" "secret" .Values.secrets.dbRoot "key" "rootPassword") | nindent 12 }}
+            - name: DB_NAME
+              value: {{ .Values.database.name | quote }}
+            - name: DB_USER
+              value: {{ .Values.database.user | quote }}
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.env }}
+                  key: DB_PASSWORD
+            - name: BACKUP_USER
+              value: {{ .Values.database.backupUser | quote }}
+            - name: BACKUP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.dbBackup }}
+                  key: password
+          resources:
+            {{- toYaml .Values.dbSetup.resources | nindent 12 }}
+          securityContext:
+            {{- include "kube-app.containerSecurityContext" . | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi
+{{- end }}

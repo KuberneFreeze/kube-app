@@ -5,8 +5,8 @@ src/vendor/
 !.env.example
 
 # Kubernetes / Helm
-charts/*/charts/
-*.tgz
+# charts/*/charts/*.tgz is committed on purpose: ArgoCD renders the chart
+# with kustomize, which never downloads Helm dependencies.
 kubeconfig*
 
 # Misc

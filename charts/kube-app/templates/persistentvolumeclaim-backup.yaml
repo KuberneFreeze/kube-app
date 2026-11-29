@@ -1,0 +1,20 @@
+{{- if .Values.backup.enabled }}
+---
+# Dumps survive the deletion of the release (Helm) and of the Application
+# (ArgoCD prune).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "kube-app.fullname" . }}-backup
+  labels:
+    {{- include "kube-app.labels" (dict "ctx" . "component" "backup") | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  accessModes: ["ReadWriteMany"]
+  storageClassName: {{ .Values.backup.storage.storageClassName | quote }}
+  resources:
+    requests:
+      storage: {{ .Values.backup.storage.size }}
+{{- end }}

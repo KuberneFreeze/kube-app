@@ -1,0 +1,75 @@
+{{- if .Values.backup.enabled }}
+---
+# Daily consistent dump of the application database to the EFS, with a
+# retention of backup.retentionDays. Restore: see docs/operations.md.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "kube-app.fullname" . }}-backup
+  labels:
+    {{- include "kube-app.labels" (dict "ctx" . "component" "backup") | nindent 4 }}
+spec:
+  schedule: {{ .Values.backup.schedule | quote }}
+  timeZone: {{ .Values.backup.timeZone | quote }}
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    metadata:
+      labels:
+        {{- include "kube-app.labels" (dict "ctx" . "component" "backup") | nindent 8 }}
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            {{- include "kube-app.labels" (dict "ctx" . "component" "backup") | nindent 12 }}
+        spec:
+          restartPolicy: OnFailure
+          serviceAccountName: {{ include "kube-app.fullname" . }}-app
+          automountServiceAccountToken: false
+          securityContext:
+            {{- include "kube-app.podSecurityContext" (dict "uid" .Values.mysqlClient.uid) | nindent 12 }}
+          containers:
+            - name: backup
+              image: {{ .Values.mysqlClient.image }}
+              imagePullPolicy: IfNotPresent
+              command: ["/usr/bin/bash", "-c"]
+              args:
+                - |
+                  set -euo pipefail
+                  {{- include "kube-app.mysqlClientConfig" . | nindent 18 }}
+                  file="/backup/${DB_NAME}-$(date -u +%Y%m%dT%H%M%SZ).sql"
+                  # --single-transaction: consistent InnoDB snapshot, no lock.
+                  # Tablespaces and masking policies are server-wide objects
+                  # the backup user has no right to read.
+                  mysqldump --defaults-extra-file=/tmp/client.cnf --single-transaction --no-tablespaces \
+                    --skip-masking-policies --set-gtid-purged=OFF --skip-dump-date "${DB_NAME}" > "${file}.partial"
+                  mv "${file}.partial" "${file}"
+                  echo "dump written: ${file} ($(stat -c %s "${file}") bytes)"
+                  find /backup -name "${DB_NAME}-*.sql" -mtime +"${RETENTION_DAYS}" -print -delete
+              env:
+                {{- include "kube-app.mysqlClientEnv" (dict "ctx" . "user" .Values.database.backupUser "secret" .Values.secrets.dbBackup "key" "password") | nindent 16 }}
+                - name: DB_NAME
+                  value: {{ .Values.database.name | quote }}
+                - name: RETENTION_DAYS
+                  value: {{ .Values.backup.retentionDays | quote }}
+              resources:
+                {{- toYaml .Values.backup.resources | nindent 16 }}
+              securityContext:
+                {{- include "kube-app.containerSecurityContext" . | nindent 16 }}
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: backup
+              persistentVolumeClaim:
+                claimName: {{ include "kube-app.fullname" . }}-backup
+            - name: tmp
+              emptyDir:
+                sizeLimit: 16Mi
+{{- end }}

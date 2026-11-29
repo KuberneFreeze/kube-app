@@ -1,0 +1,92 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "kube-app.fullname" . }}-web
+  labels:
+    {{- include "kube-app.labels" (dict "ctx" . "component" "web") | nindent 4 }}
+  annotations:
+    # Rolled after the database setup and the migrations (sync waves).
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  replicas: {{ .Values.web.replicas }}
+  revisionHistoryLimit: 5
+  progressDeadlineSeconds: {{ .Values.web.progressDeadlineSeconds }}
+  minReadySeconds: {{ .Values.web.minReadySeconds }}
+  # Progressive rollout: a new pod must be Ready before an old one stops.
+  # A release whose readiness fails never replaces the running version.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      {{- include "kube-app.selectorLabels" (dict "ctx" . "component" "web") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kube-app.labels" (dict "ctx" . "component" "web") | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- with .Values.web.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "kube-app.fullname" . }}-app
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ .Values.web.terminationGracePeriodSeconds }}
+      securityContext:
+        {{- include "kube-app.podSecurityContext" (dict "uid" 10001) | nindent 8 }}
+      # Replicas of the web tier always run on different nodes.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  {{- include "kube-app.selectorLabels" (dict "ctx" . "component" "web") | nindent 18 }}
+      containers:
+        - name: web
+          image: {{ include "kube-app.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          {{- include "kube-app.laravelEnv" . | nindent 10 }}
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          # Receives traffic only while the database answers.
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          # Never depends on the database: a database outage must not
+          # restart every web pod.
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "{{ .Values.web.preStopSleepSeconds }}"]
+          resources:
+            {{- toYaml .Values.web.resources | nindent 12 }}
+          securityContext:
+            {{- include "kube-app.containerSecurityContext" . | nindent 12 }}
+          volumeMounts:
+            {{- include "kube-app.laravelVolumeMounts" . | nindent 12 }}
+      volumes:
+        {{- include "kube-app.laravelVolumes" . | nindent 8 }}

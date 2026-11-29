@@ -1,0 +1,6 @@
+dependencies:
+- name: mysql-innodbcluster
+  repository: https://mysql.github.io/mysql-operator/
+  version: 2.3.2
+digest: sha256:072baa6b7f28a76f4e16162df0daad2c0a6150302e37c50070fe79edc0a610f9
+generated: "2026-11-29T15:54:02.170668033+01:00"

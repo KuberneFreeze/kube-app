@@ -1,0 +1,20 @@
+---
+apiVersion: v2
+name: kube-app
+description: Counter sample app (Laravel) with its MySQL InnoDB Cluster.
+type: application
+# Chart version: bumped on any change of this chart.
+version: 0.1.0
+# Application version: image tag, set by the release workflow.
+appVersion: "0.1.0"
+home: https://github.com/NHBakli/kube-app
+sources:
+  - https://github.com/NHBakli/kube-app
+dependencies:
+  # Official chart of the MySQL Operator (Oracle). The operator itself is a
+  # platform component (kube-infra platform/mysql-operator).
+  - name: mysql-innodbcluster
+    alias: mysql
+    version: 2.3.2
+    repository: https://mysql.github.io/mysql-operator/
+    condition: mysql.enabled

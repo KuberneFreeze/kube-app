@@ -1,0 +1,424 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "kube-app values",
+  "type": "object",
+  "required": [
+    "image",
+    "secrets",
+    "config",
+    "database",
+    "web",
+    "service",
+    "ingress",
+    "pdb",
+    "networkPolicy",
+    "mysqlClient",
+    "dbSetup",
+    "migrations",
+    "backup",
+    "mysql"
+  ],
+  "properties": {
+    "partOf": {
+      "type": "string",
+      "minLength": 1
+    },
+    "managedBy": {
+      "type": "string"
+    },
+    "image": {
+      "type": "object",
+      "required": [
+        "repository",
+        "pullPolicy"
+      ],
+      "properties": {
+        "repository": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tag": {
+          "type": "string",
+          "not": {
+            "const": "latest"
+          }
+        },
+        "pullPolicy": {
+          "enum": [
+            "IfNotPresent",
+            "Always",
+            "Never"
+          ]
+        }
+      }
+    },
+    "imagePullSecrets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name"
+        ]
+      }
+    },
+    "secrets": {
+      "type": "object",
+      "required": [
+        "env",
+        "dbRoot",
+        "dbBackup"
+      ],
+      "properties": {
+        "env": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dbRoot": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dbBackup": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "config": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "APP_KEY"
+            ]
+          },
+          {
+            "required": [
+              "DB_PASSWORD"
+            ]
+          }
+        ]
+      },
+      "description": "Non-sensitive settings only: APP_KEY and DB_PASSWORD come from secrets.env."
+    },
+    "database": {
+      "type": "object",
+      "required": [
+        "port",
+        "name",
+        "user",
+        "backupUser"
+      ],
+      "properties": {
+        "host": {
+          "type": "string"
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_]+$"
+        },
+        "user": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_]+$"
+        },
+        "backupUser": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_]+$"
+        }
+      }
+    },
+    "web": {
+      "type": "object",
+      "required": [
+        "replicas",
+        "resources"
+      ],
+      "properties": {
+        "replicas": {
+          "type": "integer",
+          "minimum": 2,
+          "description": "At least 2, on different nodes."
+        },
+        "progressDeadlineSeconds": {
+          "type": "integer",
+          "minimum": 30
+        },
+        "minReadySeconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "terminationGracePeriodSeconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "preStopSleepSeconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "resources": {
+          "type": "object",
+          "required": [
+            "requests",
+            "limits"
+          ],
+          "properties": {
+            "requests": {
+              "type": "object",
+              "required": [
+                "cpu",
+                "memory"
+              ]
+            },
+            "limits": {
+              "type": "object",
+              "required": [
+                "memory"
+              ]
+            }
+          }
+        },
+        "podAnnotations": {
+          "type": "object"
+        }
+      }
+    },
+    "service": {
+      "type": "object",
+      "required": [
+        "port"
+      ],
+      "properties": {
+        "port": {
+          "type": "integer"
+        }
+      }
+    },
+    "ingress": {
+      "type": "object",
+      "required": [
+        "enabled"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "className": {
+          "type": "string"
+        },
+        "host": {
+          "type": "string"
+        },
+        "clusterIssuer": {
+          "enum": [
+            "letsencrypt-staging",
+            "letsencrypt-prod"
+          ]
+        },
+        "tlsSecretName": {
+          "type": "string"
+        }
+      }
+    },
+    "pdb": {
+      "type": "object",
+      "required": [
+        "minAvailable"
+      ],
+      "properties": {
+        "minAvailable": {
+          "type": [
+            "integer",
+            "string"
+          ]
+        }
+      }
+    },
+    "networkPolicy": {
+      "type": "object",
+      "required": [
+        "enabled"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "ingressNamespace": {
+          "type": "string"
+        },
+        "operatorNamespace": {
+          "type": "string"
+        }
+      }
+    },
+    "mysqlClient": {
+      "type": "object",
+      "required": [
+        "image",
+        "uid"
+      ],
+      "properties": {
+        "image": {
+          "type": "string",
+          "pattern": "@sha256:[0-9a-f]{64}$"
+        },
+        "uid": {
+          "type": "integer"
+        }
+      }
+    },
+    "dbSetup": {
+      "type": "object",
+      "required": [
+        "enabled",
+        "resources"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "activeDeadlineSeconds": {
+          "type": "integer"
+        },
+        "resources": {
+          "type": "object",
+          "required": [
+            "requests",
+            "limits"
+          ],
+          "properties": {
+            "requests": {
+              "type": "object",
+              "required": [
+                "cpu",
+                "memory"
+              ]
+            },
+            "limits": {
+              "type": "object",
+              "required": [
+                "memory"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "migrations": {
+      "type": "object",
+      "required": [
+        "enabled",
+        "resources"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "activeDeadlineSeconds": {
+          "type": "integer"
+        },
+        "backoffLimit": {
+          "type": "integer"
+        },
+        "resources": {
+          "type": "object",
+          "required": [
+            "requests",
+            "limits"
+          ],
+          "properties": {
+            "requests": {
+              "type": "object",
+              "required": [
+                "cpu",
+                "memory"
+              ]
+            },
+            "limits": {
+              "type": "object",
+              "required": [
+                "memory"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "backup": {
+      "type": "object",
+      "required": [
+        "enabled",
+        "schedule",
+        "retentionDays",
+        "storage",
+        "resources"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "schedule": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "retentionDays": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "storage": {
+          "type": "object",
+          "required": [
+            "storageClassName",
+            "size"
+          ]
+        },
+        "resources": {
+          "type": "object",
+          "required": [
+            "requests",
+            "limits"
+          ],
+          "properties": {
+            "requests": {
+              "type": "object",
+              "required": [
+                "cpu",
+                "memory"
+              ]
+            },
+            "limits": {
+              "type": "object",
+              "required": [
+                "memory"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "mysql": {
+      "type": "object",
+      "required": [
+        "enabled"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      }
+    },
+    "global": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false
+}
