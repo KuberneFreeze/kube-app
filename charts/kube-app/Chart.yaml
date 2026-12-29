@@ -6,7 +6,7 @@ type: application
 # Chart version: bumped on any change of this chart.
 version: 0.1.1
 # Application version: image tag, set by the release workflow.
-appVersion: "0.2.0"
+appVersion: "0.2.2"
 home: https://github.com/KuberneFreeze/kube-app
 sources:
   - https://github.com/KuberneFreeze/kube-app
