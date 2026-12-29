@@ -17,6 +17,7 @@ ArgoCD déploie `deploy/overlays/prod` dans le namespace `app`. L'Application `k
 |---|---|---|
 | -1 | SealedSecrets `kube-app-env`, `kube-app-db-root`, `kube-app-db-backup`, `ghcr-pull` | `APP_KEY`, mots de passe, pull secret GHCR |
 | 0 | InnoDBCluster `kube-app` (1 serveur, 1 router), PVC sur `efs-nfs` | MySQL. ArgoCD attend qu'il soit `ONLINE`. |
+| 0 | Deployment `kube-app-db-watchdog` | Si MySQL reste `OFFLINE` plus de 90 s après un arrêt des VM, relance la réplication de groupe. L'opérateur ne le fait que s'il démarre avant MySQL. Un seul serveur MySQL accepté. |
 | 0 | ConfigMap, Service, Ingress TLS, PDB, NetworkPolicies, CronJob, PVC de sauvegarde | |
 | 1 | Job `kube-app-db-setup` (hook) | Crée la base `app` et les utilisateurs `app` et `backup` (idempotent) |
 | 2 | Job `kube-app-migrate` (hook) | `php artisan migrate --force` avec l'image de la version déployée |

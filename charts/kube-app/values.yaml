@@ -99,6 +99,16 @@ dbSetup:
     limits:
       memory: 128Mi
 
+# Restarts group replication when MySQL stays OFFLINE after a node shutdown.
+dbWatchdog:
+  enabled: true
+  resources:
+    requests:
+      cpu: 10m
+      memory: 16Mi
+    limits:
+      memory: 64Mi
+
 # php artisan migrate --force, at every sync, before the web pods roll.
 migrations:
   enabled: true

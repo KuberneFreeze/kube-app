@@ -4,7 +4,7 @@ name: kube-app
 description: Counter sample app (Laravel) with its MySQL InnoDB Cluster.
 type: application
 # Chart version: bumped on any change of this chart.
-version: 0.1.3
+version: 0.1.4
 # Application version: image tag, set by the release workflow.
 appVersion: "0.2.2"
 home: https://github.com/KuberneFreeze/kube-app

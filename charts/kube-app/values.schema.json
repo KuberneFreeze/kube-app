@@ -14,6 +14,7 @@
     "networkPolicy",
     "mysqlClient",
     "dbSetup",
+    "dbWatchdog",
     "migrations",
     "backup",
     "mysql"
@@ -286,6 +287,40 @@
         },
         "activeDeadlineSeconds": {
           "type": "integer"
+        },
+        "resources": {
+          "type": "object",
+          "required": [
+            "requests",
+            "limits"
+          ],
+          "properties": {
+            "requests": {
+              "type": "object",
+              "required": [
+                "cpu",
+                "memory"
+              ]
+            },
+            "limits": {
+              "type": "object",
+              "required": [
+                "memory"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "dbWatchdog": {
+      "type": "object",
+      "required": [
+        "enabled",
+        "resources"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
         },
         "resources": {
           "type": "object",

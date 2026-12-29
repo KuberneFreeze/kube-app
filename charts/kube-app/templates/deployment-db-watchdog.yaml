@@ -1,0 +1,85 @@
+{{- if and .Values.dbWatchdog.enabled .Values.mysql.enabled }}
+{{- if ne (int .Values.mysql.serverInstances) 1 }}
+{{- fail "dbWatchdog only supports mysql.serverInstances=1: with more servers it could split the group" }}
+{{- end }}
+---
+# Brings the database back ONLINE after a full stop of the nodes. The operator
+# only repairs an OFFLINE cluster when it sees the MySQL container restart: if
+# it starts after MySQL, the cluster stays OFFLINE forever.
+# No sync wave: it must start with the InnoDBCluster, which the next waves wait for.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "kube-app.fullname" . }}-db-watchdog
+  labels:
+    {{- include "kube-app.labels" (dict "ctx" . "component" "db-watchdog") | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "kube-app.selectorLabels" (dict "ctx" . "component" "db-watchdog") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kube-app.labels" (dict "ctx" . "component" "db-watchdog") | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "kube-app.fullname" . }}-app
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "kube-app.podSecurityContext" (dict "uid" .Values.mysqlClient.uid) | nindent 8 }}
+      containers:
+        - name: db-watchdog
+          image: {{ .Values.mysqlClient.image }}
+          imagePullPolicy: IfNotPresent
+          command: ["/usr/bin/bash", "-c"]
+          args:
+            - |
+              set -uo pipefail
+              trap 'exit 0' TERM
+              # The server itself: the router has no backend while it is OFFLINE.
+              DB_HOST="${DB_SERVER_HOST}"
+              {{- include "kube-app.mysqlClientConfig" . | nindent 14 }}
+              sql() { timeout "$1" mysql --defaults-extra-file=/tmp/client.cnf -N -B -e "$2"; }
+              # The operator gets 90 seconds to do it first. The metadata schema
+              # exists only once the operator has created the cluster.
+              stuck="SELECT
+                EXISTS (SELECT 1 FROM performance_schema.replication_group_members WHERE MEMBER_STATE = 'OFFLINE')
+                AND EXISTS (SELECT 1 FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = 'mysql_innodb_cluster_metadata')
+                AND (SELECT VARIABLE_VALUE + 0 FROM performance_schema.global_status WHERE VARIABLE_NAME = 'Uptime') > 90"
+              while true; do
+                if [[ $(sql 5 "${stuck}" 2>/dev/null) == 1 ]]; then
+                  echo "$(date -u +%FT%TZ) cluster OFFLINE: restarting group replication"
+                  # In the background: "wait" lets SIGTERM stop the script at once.
+                  sql 60 "SET GLOBAL group_replication_bootstrap_group = ON; START GROUP_REPLICATION" &
+                  wait "$!"
+                  sql 5 "SET GLOBAL group_replication_bootstrap_group = OFF;
+                    SELECT 'member state:', MEMBER_STATE FROM performance_schema.replication_group_members"
+                fi
+                touch /tmp/alive
+                sleep 15 &
+                wait "$!"
+              done
+          env:
+            {{- include "kube-app.mysqlClientEnv" (dict "ctx" . "user" "root" "secret" .Values.secrets.dbRoot "key" "rootPassword") | nindent 12 }}
+            - name: DB_SERVER_HOST
+              value: {{ printf "%s-instances.%s.svc" .Release.Name .Release.Namespace | quote }}
+          livenessProbe:
+            exec:
+              command: ["/usr/bin/bash", "-c", "(( $(date +%s) - $(stat -c %Y /tmp/alive) < 120 ))"]
+            initialDelaySeconds: 30
+            periodSeconds: 60
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.dbWatchdog.resources | nindent 12 }}
+          securityContext:
+            {{- include "kube-app.containerSecurityContext" . | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi
+{{- end }}
