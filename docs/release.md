@@ -9,7 +9,7 @@ git tag -a v1.2.0 -m "v1.2.0" && git push origin v1.2.0
 La CI (`.github/workflows/ci.yml`) enchaîne :
 
 1. Tests, audit, validation des manifests, build, scan trivy.
-2. Push de `ghcr.io/nhbakli/kube-app:1.2.0`.
+2. Push de `ghcr.io/kubernefreeze/kube-app:1.2.0`.
 3. Job `release` : `scripts/set-version.sh 1.2.0`, puis un commit `chore(release): deploy 1.2.0` sur `main`. Ce commit modifie seulement `newTag` dans l'overlay prod et `appVersion` dans le chart.
 4. ArgoCD détecte le commit. Il lance la migration, puis le rolling update.
 

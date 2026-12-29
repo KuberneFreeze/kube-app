@@ -1,6 +1,6 @@
 # kube-app
 
-Application du projet Kube : un compteur Laravel avec MySQL, conteneurisé puis déployé en GitOps par ArgoCD sur le cluster de [`kube-infra`](https://github.com/NHBakli/KuberneFreeze).
+Application du projet Kube : un compteur Laravel avec MySQL, conteneurisé puis déployé en GitOps par ArgoCD sur le cluster de [`kube-infra`](https://github.com/KuberneFreeze/kube-infra).
 
 Source d'origine : `sample-app-master` (Laravel 8, docker-compose). Elle a été mise à jour et sécurisée : voir [docs/app.md](docs/app.md).
 Déploiement, sauvegardes, vérifications : [docs/deploy.md](docs/deploy.md).

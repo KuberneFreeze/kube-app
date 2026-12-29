@@ -5,7 +5,7 @@ partOf: kube-app
 managedBy: ""
 
 image:
-  repository: ghcr.io/nhbakli/kube-app
+  repository: ghcr.io/kubernefreeze/kube-app
   # Empty: the chart appVersion.
   tag: ""
   pullPolicy: IfNotPresent

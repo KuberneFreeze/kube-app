@@ -17,7 +17,7 @@ labels:
     includeSelectors: false
 # Version deployed. Updated by scripts/set-version.sh (release job of the CI).
 images:
-  - name: ghcr.io/nhbakli/kube-app
+  - name: ghcr.io/kubernefreeze/kube-app
     newTag: "0.2.0"
 patches:
   # Public host name of the application on this cluster.

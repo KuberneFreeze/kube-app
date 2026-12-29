@@ -38,7 +38,7 @@ ARG REVISION=unknown
 ARG APP_FAULTY=false
 
 LABEL org.opencontainers.image.title="kube-app" \
-      org.opencontainers.image.source="https://github.com/NHBakli/kube-app" \
+      org.opencontainers.image.source="https://github.com/KuberneFreeze/kube-app" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}" \
       org.opencontainers.image.licenses="MIT"
