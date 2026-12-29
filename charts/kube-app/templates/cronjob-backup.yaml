@@ -1,7 +1,7 @@
 {{- if .Values.backup.enabled }}
 ---
 # Daily consistent dump of the application database to the EFS, with a
-# retention of backup.retentionDays. Restore: see docs/operations.md.
+# retention of backup.retentionDays. Restore: see docs/deploy.md.
 apiVersion: batch/v1
 kind: CronJob
 metadata:

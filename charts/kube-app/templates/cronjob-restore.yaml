@@ -1,0 +1,108 @@
+{{- if .Values.backup.enabled }}
+---
+# Restore, started by hand only (suspended CronJob used as a Job template).
+# By default the latest dump goes to a check database, dropped at the end: the
+# application is untouched. RESTORE_TARGET=<application database> restores for
+# real, after a safety dump. Commands: see docs/deploy.md.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "kube-app.fullname" . }}-restore
+  labels:
+    {{- include "kube-app.labels" (dict "ctx" . "component" "restore") | nindent 4 }}
+  annotations:
+    # A suspended CronJob would turn the whole Application "Suspended".
+    argocd.argoproj.io/ignore-healthcheck: "true"
+spec:
+  suspend: true
+  schedule: "0 0 1 1 *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    metadata:
+      labels:
+        {{- include "kube-app.labels" (dict "ctx" . "component" "restore") | nindent 8 }}
+    spec:
+      # A failed restore is read by a human, never replayed.
+      backoffLimit: 0
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            {{- include "kube-app.labels" (dict "ctx" . "component" "restore") | nindent 12 }}
+        spec:
+          restartPolicy: Never
+          serviceAccountName: {{ include "kube-app.fullname" . }}-app
+          automountServiceAccountToken: false
+          securityContext:
+            {{- include "kube-app.podSecurityContext" (dict "uid" .Values.mysqlClient.uid) | nindent 12 }}
+          containers:
+            - name: restore
+              image: {{ .Values.mysqlClient.image }}
+              imagePullPolicy: IfNotPresent
+              command: ["/usr/bin/bash", "-c"]
+              args:
+                - |
+                  set -euo pipefail
+                  {{- include "kube-app.mysqlClientConfig" . | nindent 18 }}
+                  sql() { mysql --defaults-extra-file=/tmp/client.cnf -N "$@"; }
+                  check_db="${DB_NAME}_restore_check"
+                  if [[ ${RESTORE_TARGET} != "${DB_NAME}" && ${RESTORE_TARGET} != "${check_db}" ]]; then
+                    echo "RESTORE_TARGET must be ${DB_NAME} or ${check_db}" >&2
+                    exit 2
+                  fi
+                  # Names hold a UTC timestamp: the last one is the latest.
+                  dumps=(/backup/"${DB_NAME}"-*.sql)
+                  file="${dumps[-1]}"
+                  if [[ -n ${RESTORE_FILE} ]]; then file="/backup/${RESTORE_FILE}"; fi
+                  if ! tail -n 1 "${file}" | grep -q '^-- Dump completed'; then
+                    echo "missing or truncated dump: ${file}" >&2
+                    exit 1
+                  fi
+                  if [[ ${RESTORE_TARGET} == "${DB_NAME}" ]]; then
+                    safety="/backup/pre-restore-${DB_NAME}-$(date -u +%Y%m%dT%H%M%SZ).sql"
+                    mysqldump --defaults-extra-file=/tmp/client.cnf --single-transaction --no-tablespaces \
+                      --skip-masking-policies --set-gtid-purged=OFF --skip-dump-date "${DB_NAME}" > "${safety}.partial"
+                    mv "${safety}.partial" "${safety}"
+                    echo "current data saved: ${safety}"
+                  else
+                    sql -e "DROP DATABASE IF EXISTS \`${check_db}\`; CREATE DATABASE \`${check_db}\`"
+                  fi
+                  echo "restoring ${file} into ${RESTORE_TARGET}"
+                  sql "${RESTORE_TARGET}" < "${file}"
+                  for table in $(sql -e "SHOW TABLES" "${RESTORE_TARGET}"); do
+                    echo "  ${table}: $(sql -e "SELECT COUNT(*) FROM \`${table}\`" "${RESTORE_TARGET}") rows"
+                  done
+                  if [[ ${RESTORE_TARGET} == "${check_db}" ]]; then
+                    sql -e "DROP DATABASE \`${check_db}\`"
+                    echo "check database dropped"
+                  fi
+                  find /backup -name "pre-restore-${DB_NAME}-*.sql" -mtime +"${RETENTION_DAYS}" -print -delete
+                  echo "restore OK"
+              env:
+                {{- include "kube-app.mysqlClientEnv" (dict "ctx" . "user" "root" "secret" .Values.secrets.dbRoot "key" "rootPassword") | nindent 16 }}
+                - name: DB_NAME
+                  value: {{ .Values.database.name | quote }}
+                - name: RESTORE_TARGET
+                  value: {{ printf "%s_restore_check" .Values.database.name | quote }}
+                # File name inside the backup volume; empty: the latest dump.
+                - name: RESTORE_FILE
+                  value: ""
+                - name: RETENTION_DAYS
+                  value: {{ .Values.backup.retentionDays | quote }}
+              resources:
+                {{- toYaml .Values.backup.resources | nindent 16 }}
+              securityContext:
+                {{- include "kube-app.containerSecurityContext" . | nindent 16 }}
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: backup
+              persistentVolumeClaim:
+                claimName: {{ include "kube-app.fullname" . }}-backup
+            - name: tmp
+              emptyDir:
+                sizeLimit: 16Mi
+{{- end }}

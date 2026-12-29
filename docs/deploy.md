@@ -60,15 +60,25 @@ Le CronJob `kube-app-backup` tourne chaque jour à 10:00 (Europe/Paris). Si les 
 # Sauvegarde immédiate
 kubectl -n app create job --from=cronjob/kube-app-backup backup-manual
 kubectl -n app logs job/backup-manual
-
-# Restauration : depuis un pod client qui monte le PVC
-kubectl -n app run restore --rm -it --restart=Never \
-  --image=container-registry.oracle.com/mysql/community-server:26.10.0 \
-  --overrides='{"spec":{"volumes":[{"name":"b","persistentVolumeClaim":{"claimName":"kube-app-backup"}}],
-    "containers":[{"name":"restore","image":"container-registry.oracle.com/mysql/community-server:26.10.0",
-    "command":["bash"],"stdin":true,"tty":true,"volumeMounts":[{"name":"b","mountPath":"/backup"}]}]}}'
-# dans le pod : ls /backup ; mysql -h kube-app -u root -p app < /backup/app-<date>.sql
 ```
+
+Le CronJob `kube-app-restore` est suspendu : il sert seulement de modèle, à lancer à la main.
+
+```bash
+# Contrôle : charge le dernier dump dans une base temporaire, compte les lignes, puis la supprime.
+# La base de l'app n'est pas touchée.
+kubectl -n app create job --from=cronjob/kube-app-restore restore-check
+kubectl -n app logs -f job/restore-check
+
+# Restauration réelle : REMPLACE les tables de la base `app`.
+# L'état actuel est d'abord copié dans /backup/pre-restore-app-<date>.sql.
+kubectl -n app create job --from=cronjob/kube-app-restore restore-live --dry-run=client -o yaml \
+  | kubectl set env --local -f - RESTORE_TARGET=app -o yaml \
+  | kubectl create -f -
+kubectl -n app logs -f job/restore-live
+```
+
+Pour un autre dump que le dernier, ajouter `RESTORE_FILE=app-<date>.sql` après `RESTORE_TARGET=app`.
 
 ## Secrets
 
