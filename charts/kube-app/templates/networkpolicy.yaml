@@ -70,6 +70,27 @@ spec:
       ports:
         - { port: 8080, protocol: TCP }
 ---
+# Let's Encrypt HTTP-01 challenge: Traefik reaches the temporary solver pod that
+# cert-manager creates in this namespace.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "kube-app.fullname" . }}-acme-solver-ingress
+  labels:
+    {{- include "kube-app.labels" (dict "ctx" . "component" "network") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      acme.cert-manager.io/http01-solver: "true"
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicy.ingressNamespace }}
+      ports:
+        - { port: 8089, protocol: TCP }
+---
 # Database pods (server and router) accept connections from the pods of this
 # namespace and from the MySQL Operator only. Their egress stays open: the
 # operator sidecar talks to the Kubernetes API.
