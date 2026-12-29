@@ -78,7 +78,11 @@ kubectl -n app create job --from=cronjob/kube-app-restore restore-live --dry-run
 kubectl -n app logs -f job/restore-live
 ```
 
-Pour un autre dump que le dernier, ajouter `RESTORE_FILE=app-<date>.sql` après `RESTORE_TARGET=app`.
+Pour un autre dump que le dernier, ajouter `RESTORE_FILE=app-<date>.sql` après `RESTORE_TARGET=app`. Pour annuler une restauration, faire de même avec le fichier `pre-restore-app-<date>.sql`.
+
+La restauration n'est pas sans coupure : chaque table est supprimée puis recréée (mesuré : 10 s, 2 erreurs 500 sur 687 requêtes).
+
+Un job porte un nom unique : pour le relancer, changer son nom ou supprimer l'ancien. Un job en échec déclenche `CronJobFailed` sur Discord jusqu'à sa suppression.
 
 ## Secrets
 

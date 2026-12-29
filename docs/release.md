@@ -49,6 +49,13 @@ git tag -a v1.3.0-faulty -m "faulty demo" && git push origin v1.3.0-faulty
 | `kubectl -n app rollout status ...` | `Waiting for deployment rollout to finish: 1 old replicas are pending termination` |
 | ArgoCD | Application `kube-app` `Progressing`, puis `Degraded` après `progressDeadlineSeconds` (180 s) |
 
+## Résultats mesurés (29/12/2026, lab AWS)
+
+| Test | Requêtes | Erreurs | Constat |
+|---|---|---|---|
+| `0.2.2` vers `0.2.3` | 20 538 | 0 | environ 5 min entre le tag et la nouvelle version, bascule en 25 s, toujours 2 pods prêts |
+| `0.2.4-faulty`, puis retour à `0.2.3` | 37 378 | 0 | aucune réponse de la version défaillante, `Degraded` après 3 min, retour en 2 min 42 après le push |
+
 ## Revenir en arrière
 
 Le retour arrière passe par Git, comme tout changement :
