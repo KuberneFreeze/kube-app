@@ -30,9 +30,9 @@ L'app joint MySQL par le router : `kube-app.app.svc:3306`.
 - **Pods de l'app :** niveau `restricted`. Non root, rootfs en lecture seule, aucune capability, seccomp `RuntimeDefault`, pas de token de ServiceAccount.
 - **Réseau :** deny-all par défaut sur les pods de l'app.
   - Les pods web n'acceptent que Traefik (namespace `ingress`), sur le port 8080.
-  - Les pods de l'app ne sortent que vers le DNS et le router MySQL.
+  - Les pods de l'app ne sortent que vers le DNS et MySQL (router et serveur).
   - MySQL n'accepte que le namespace `app` et l'opérateur.
-- **Base de données :** l'utilisateur `app` n'a de droits que sur la base `app`. `backup` est en lecture seule. Le root sert uniquement au job `db-setup`.
+- **Base de données :** l'utilisateur `app` n'a de droits que sur la base `app`. `backup` est en lecture seule. Le root sert uniquement au job `db-setup` et au `db-watchdog`.
 - **Mots de passe :** ils passent par un fichier d'options client dans `/tmp`, jamais sur la ligne de commande.
 
 ## Vérifier
