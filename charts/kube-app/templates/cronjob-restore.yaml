@@ -45,6 +45,11 @@ spec:
                   set -euo pipefail
                   {{- include "kube-app.mysqlClientConfig" . | nindent 18 }}
                   sql() { mysql --defaults-extra-file=/tmp/client.cnf -N "$@"; }
+                  # The network policies open a few seconds after the pod starts.
+                  until sql -e 'SELECT 1' >/dev/null 2>&1; do
+                    echo "waiting for MySQL at ${DB_HOST}:${DB_PORT}"
+                    sleep 5
+                  done
                   check_db="${DB_NAME}_restore_check"
                   if [[ ${RESTORE_TARGET} != "${DB_NAME}" && ${RESTORE_TARGET} != "${check_db}" ]]; then
                     echo "RESTORE_TARGET must be ${DB_NAME} or ${check_db}" >&2
