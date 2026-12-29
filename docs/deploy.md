@@ -53,7 +53,7 @@ Après un changement de dépendance : `helm dependency update charts/kube-app`, 
 
 ## Sauvegarde et restauration
 
-Le CronJob `kube-app-backup` tourne chaque jour à 02:00 (Europe/Paris). Il fait un `mysqldump --single-transaction` vers le PVC `kube-app-backup` (EFS), avec 7 jours de rétention. Ce PVC n'est jamais supprimé par ArgoCD ni par Helm.
+Le CronJob `kube-app-backup` tourne chaque jour à 10:00 (Europe/Paris). Si les VM étaient éteintes à cette heure, il part au démarrage suivant, jusqu'à 20:00. Il fait un `mysqldump --single-transaction` vers le PVC `kube-app-backup` (EFS), avec 7 jours de rétention. Ce PVC n'est jamais supprimé par ArgoCD ni par Helm.
 
 ```bash
 # Sauvegarde immédiate

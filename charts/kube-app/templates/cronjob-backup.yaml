@@ -12,7 +12,7 @@ spec:
   schedule: {{ .Values.backup.schedule | quote }}
   timeZone: {{ .Values.backup.timeZone | quote }}
   concurrencyPolicy: Forbid
-  startingDeadlineSeconds: 3600
+  startingDeadlineSeconds: {{ .Values.backup.startingDeadlineSeconds }}
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 3
   jobTemplate:
@@ -41,6 +41,11 @@ spec:
                 - |
                   set -euo pipefail
                   {{- include "kube-app.mysqlClientConfig" . | nindent 18 }}
+                  # A late run starts right after boot, while MySQL is still starting.
+                  until mysql --defaults-extra-file=/tmp/client.cnf -e 'SELECT 1' >/dev/null 2>&1; do
+                    echo "waiting for MySQL at ${DB_HOST}:${DB_PORT}"
+                    sleep 5
+                  done
                   file="/backup/${DB_NAME}-$(date -u +%Y%m%dT%H%M%SZ).sql"
                   # --single-transaction: consistent InnoDB snapshot, no lock.
                   # Tablespaces and masking policies are server-wide objects

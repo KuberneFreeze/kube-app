@@ -356,6 +356,7 @@
       "required": [
         "enabled",
         "schedule",
+        "startingDeadlineSeconds",
         "retentionDays",
         "storage",
         "resources"
@@ -369,6 +370,10 @@
         },
         "timeZone": {
           "type": "string"
+        },
+        "startingDeadlineSeconds": {
+          "type": "integer",
+          "minimum": 60
         },
         "retentionDays": {
           "type": "integer",

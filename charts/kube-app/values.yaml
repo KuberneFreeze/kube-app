@@ -114,8 +114,12 @@ migrations:
 # Daily logical backup (mysqldump) to a volume on the EFS.
 backup:
   enabled: true
-  schedule: "0 2 * * *"
+  # Daytime: the lab nodes are off from 20:00 on.
+  schedule: "0 10 * * *"
   timeZone: Europe/Paris
+  # A run missed because the nodes were off starts at the next boot, up to
+  # this delay (10 h: until 20:00).
+  startingDeadlineSeconds: 36000
   retentionDays: 7
   storage:
     storageClassName: efs-nfs
