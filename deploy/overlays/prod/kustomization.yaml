@@ -18,7 +18,7 @@ labels:
 # Version deployed. Updated by scripts/set-version.sh (release job of the CI).
 images:
   - name: ghcr.io/kubernefreeze/kube-app
-    newTag: "0.2.3"
+    newTag: "0.2.5"
 patches:
   # Public host name of the application on this cluster.
   - target:
