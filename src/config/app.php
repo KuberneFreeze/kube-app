@@ -55,6 +55,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Buggy Release (demo)
+    |--------------------------------------------------------------------------
+    |
+    | Baked into the "buggy" demo image only. When true, the pods are healthy
+    | but one request out of two fails: only a canary release can catch it.
+    |
+    */
+
+    'buggy' => (bool) env('APP_BUGGY', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Version
     |--------------------------------------------------------------------------
     |

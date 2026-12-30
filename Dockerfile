@@ -36,6 +36,8 @@ ARG VERSION=0.0.0
 ARG REVISION=unknown
 # true only for the "faulty" demo image: readiness then always fails.
 ARG APP_FAULTY=false
+# true only for the "buggy" demo image: healthy pods, but one request in two fails.
+ARG APP_BUGGY=false
 
 LABEL org.opencontainers.image.title="kube-app" \
       org.opencontainers.image.source="https://github.com/KuberneFreeze/kube-app" \
@@ -47,6 +49,7 @@ ENV APP_ENV=production \
     APP_DEBUG=false \
     APP_VERSION=${VERSION} \
     APP_FAULTY=${APP_FAULTY} \
+    APP_BUGGY=${APP_BUGGY} \
     LOG_CHANNEL=stderr \
     APACHE_RUN_DIR=/tmp \
     APACHE_LOCK_DIR=/tmp \

@@ -34,7 +34,7 @@ Après la migration : `composer audit` donne 0 faille, et `trivy image` donne 0 
 | `SESSION_DRIVER` | `cookie` | Sans état côté serveur |
 | `SESSION_SECURE_COOKIE` | `true` | Cookie seulement en HTTPS |
 | `TRUSTED_PROXIES` | `10.42.0.0/16` | CIDR des pods k3s |
-| `APP_FAULTY` | `false` | Positionné au build, pour l'image de démo uniquement |
+| `APP_FAULTY`, `APP_BUGGY` | `false` | Positionnés au build, pour les images de démo uniquement |
 | `APP_VERSION` | `1.2.0` | Positionné au build. Renvoyé dans l'en-tête `X-App-Version` |
 
 ## Contraintes d'exécution
