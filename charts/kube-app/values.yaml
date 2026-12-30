@@ -141,6 +141,11 @@ backup:
     limits:
       memory: 256Mi
 
+# Grafana dashboard: needs a Grafana sidecar that watches this namespace, the
+# metrics and JSON access logs of Traefik, and Loki.
+dashboard:
+  enabled: true
+
 # Subchart mysql-innodbcluster (official chart of the MySQL Operator).
 mysql:
   enabled: true

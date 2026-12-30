@@ -1,0 +1,18 @@
+{{- if .Values.dashboard.enabled }}
+---
+# Grafana dashboard, loaded by the sidecar of the platform Grafana. The JSON is
+# not a template: its {{ "{{label}}" }} legends belong to Grafana.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "kube-app.fullname" . }}-dashboard
+  labels:
+    {{- include "kube-app.labels" (dict "ctx" . "component" "dashboard") | nindent 4 }}
+    grafana_dashboard: "1"
+data:
+  {{ include "kube-app.fullname" . }}.json: |
+    {{- .Files.Get "dashboards/kube-app.json"
+      | replace "__NAMESPACE__" .Release.Namespace
+      | replace "__FULLNAME__" (include "kube-app.fullname" .)
+      | nindent 4 }}
+{{- end }}
