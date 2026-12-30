@@ -1,0 +1,23 @@
+{{- if .Values.ingress.enabled }}
+{{- $secret := .Values.ingress.tlsSecretName | default (printf "%s-web-tls" (include "kube-app.fullname" .)) }}
+---
+# Same name as its Secret, like the certificates cert-manager creates from an
+# Ingress: a restored or existing Secret is reused, without a new order.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ $secret }}
+  labels:
+    {{- include "kube-app.labels" (dict "ctx" . "component" "web") | nindent 4 }}
+spec:
+  secretName: {{ $secret }}
+  dnsNames:
+    - {{ .Values.ingress.host | quote }}
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: {{ required "ingress.clusterIssuer is required" .Values.ingress.clusterIssuer }}
+  usages:
+    - digital signature
+    - key encipherment
+{{- end }}

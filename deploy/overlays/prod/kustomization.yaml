@@ -32,6 +32,13 @@ patches:
         path: /spec/tls/0/hosts/0
         value: app.${CLUSTER_DOMAIN}
   - target:
+      kind: Certificate
+      name: kube-app-web-tls
+    patch: |-
+      - op: replace
+        path: /spec/dnsNames/0
+        value: app.${CLUSTER_DOMAIN}
+  - target:
       kind: ConfigMap
       name: kube-app-config
     patch: |-

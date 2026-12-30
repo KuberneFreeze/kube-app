@@ -7,7 +7,8 @@ metadata:
   labels:
     {{- include "kube-app.labels" (dict "ctx" . "component" "web") | nindent 4 }}
   annotations:
-    cert-manager.io/cluster-issuer: {{ required "ingress.clusterIssuer is required" .Values.ingress.clusterIssuer }}
+    # If this object leaves Git, it stops only once its replacement is healthy.
+    argocd.argoproj.io/sync-options: PruneLast=true
 spec:
   ingressClassName: {{ .Values.ingress.className }}
   tls:

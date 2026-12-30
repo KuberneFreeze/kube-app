@@ -8,6 +8,8 @@ metadata:
   annotations:
     # Rolled after the database setup and the migrations (sync waves).
     argocd.argoproj.io/sync-wave: "3"
+    # If this object leaves Git, it stops only once its replacement is healthy.
+    argocd.argoproj.io/sync-options: PruneLast=true
 spec:
   replicas: {{ .Values.web.replicas }}
   revisionHistoryLimit: 5
@@ -38,11 +40,13 @@ spec:
       terminationGracePeriodSeconds: {{ .Values.web.terminationGracePeriodSeconds }}
       securityContext:
         {{- include "kube-app.podSecurityContext" (dict "uid" 10001) | nindent 8 }}
-      # Replicas of the web tier always run on different nodes.
+      # Replicas of one version always run on different nodes. Pods of two
+      # versions may share a node: there are more pods than nodes in a release.
       affinity:
         podAntiAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
             - topologyKey: kubernetes.io/hostname
+              matchLabelKeys: [pod-template-hash]
               labelSelector:
                 matchLabels:
                   {{- include "kube-app.selectorLabels" (dict "ctx" . "component" "web") | nindent 18 }}
