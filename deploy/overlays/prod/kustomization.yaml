@@ -22,15 +22,12 @@ images:
 patches:
   # Public host name of the application on this cluster.
   - target:
-      kind: Ingress
+      kind: IngressRoute
       name: kube-app-web
     patch: |-
       - op: replace
-        path: /spec/rules/0/host
-        value: app.${CLUSTER_DOMAIN}
-      - op: replace
-        path: /spec/tls/0/hosts/0
-        value: app.${CLUSTER_DOMAIN}
+        path: /spec/routes/0/match
+        value: Host(`app.${CLUSTER_DOMAIN}`)
   - target:
       kind: Certificate
       name: kube-app-web-tls

@@ -1,0 +1,18 @@
+---
+# Share of the traffic of each version. Argo Rollouts changes the weights during
+# a release: ArgoCD ignores them (see the Application in kube-infra).
+apiVersion: traefik.io/v1alpha1
+kind: TraefikService
+metadata:
+  name: {{ include "kube-app.fullname" . }}-web
+  labels:
+    {{- include "kube-app.labels" (dict "ctx" . "component" "web") | nindent 4 }}
+spec:
+  weighted:
+    services:
+      - name: {{ include "kube-app.fullname" . }}-web
+        port: http
+        weight: 100
+      - name: {{ include "kube-app.fullname" . }}-web-canary
+        port: http
+        weight: 0

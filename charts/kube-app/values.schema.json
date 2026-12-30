@@ -141,7 +141,8 @@
       "type": "object",
       "required": [
         "replicas",
-        "resources"
+        "resources",
+        "canary"
       ],
       "properties": {
         "replicas": {
@@ -189,6 +190,29 @@
         },
         "podAnnotations": {
           "type": "object"
+        },
+        "canary": {
+          "type": "object",
+          "required": [
+            "steps",
+            "maxErrorRatio",
+            "prometheusUrl"
+          ],
+          "properties": {
+            "steps": {
+              "type": "array",
+              "minItems": 1
+            },
+            "maxErrorRatio": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "prometheusUrl": {
+              "type": "string",
+              "pattern": "^https?://"
+            }
+          }
         }
       }
     },
@@ -211,9 +235,6 @@
       "properties": {
         "enabled": {
           "type": "boolean"
-        },
-        "className": {
-          "type": "string"
         },
         "host": {
           "type": "string"

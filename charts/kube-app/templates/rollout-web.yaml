@@ -1,6 +1,9 @@
 ---
-apiVersion: apps/v1
-kind: Deployment
+# Canary release (Argo Rollouts, installed by kube-infra). A new version gets a
+# small share of the traffic, and the rest only if its error rate stays low
+# (analysistemplate-web.yaml). Otherwise everything goes back to the old one.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
 metadata:
   name: {{ include "kube-app.fullname" . }}-web
   labels:
@@ -8,20 +11,30 @@ metadata:
   annotations:
     # Rolled after the database setup and the migrations (sync waves).
     argocd.argoproj.io/sync-wave: "3"
-    # If this object leaves Git, it stops only once its replacement is healthy.
-    argocd.argoproj.io/sync-options: PruneLast=true
 spec:
   replicas: {{ .Values.web.replicas }}
-  revisionHistoryLimit: 5
+  # None: a rollback goes through Git. The one of a cancelled release would also
+  # disable progressDeadlineSeconds for the next one (argo-rollouts issue 4971).
+  revisionHistoryLimit: 0
   progressDeadlineSeconds: {{ .Values.web.progressDeadlineSeconds }}
   minReadySeconds: {{ .Values.web.minReadySeconds }}
-  # Progressive rollout: a new pod must be Ready before an old one stops.
-  # A release whose readiness fails never replaces the running version.
+  # A new version whose pods never become Ready gets no traffic at all, and is
+  # cancelled after this delay.
+  progressDeadlineAbort: true
   strategy:
-    type: RollingUpdate
-    rollingUpdate:
-      maxSurge: 1
-      maxUnavailable: 0
+    canary:
+      stableService: {{ include "kube-app.fullname" . }}-web
+      canaryService: {{ include "kube-app.fullname" . }}-web-canary
+      trafficRouting:
+        traefik:
+          weightedTraefikServiceName: {{ include "kube-app.fullname" . }}-web
+      # Runs in the background, from the first pause to the end of the release.
+      analysis:
+        startingStep: 1
+        templates:
+          - templateName: {{ include "kube-app.fullname" . }}-web-errors
+      steps:
+        {{- toYaml .Values.web.canary.steps | nindent 8 }}
   selector:
     matchLabels:
       {{- include "kube-app.selectorLabels" (dict "ctx" . "component" "web") | nindent 6 }}
@@ -46,7 +59,7 @@ spec:
         podAntiAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
             - topologyKey: kubernetes.io/hostname
-              matchLabelKeys: [pod-template-hash]
+              matchLabelKeys: [rollouts-pod-template-hash]
               labelSelector:
                 matchLabels:
                   {{- include "kube-app.selectorLabels" (dict "ctx" . "component" "web") | nindent 18 }}

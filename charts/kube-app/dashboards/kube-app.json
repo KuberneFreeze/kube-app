@@ -19,7 +19,7 @@
       "id": 1,
       "type": "stat",
       "title": "Pods prêts",
-      "description": "Deux pods attendus, sur des nœuds différents.",
+      "description": "Deux pods attendus, sur des nœuds différents. Jusqu'à quatre pendant une release.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -37,7 +37,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "kube_deployment_status_replicas_ready{namespace=\"__NAMESPACE__\", deployment=\"__FULLNAME__-web\"}",
+          "expr": "sum(kube_pod_status_ready{namespace=\"__NAMESPACE__\", pod=~\"__FULLNAME__-web-.*\", condition=\"true\"})",
           "instant": true,
           "range": false
         }
@@ -162,7 +162,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum(count_over_time({namespace=\"ingress\", container=\"traefik\"} |= \"__NAMESPACE__-__FULLNAME__-web-http@kubernetes\" | json | DownstreamStatus=~\"5..\" [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({namespace=\"ingress\", container=\"traefik\"} |~ \"__NAMESPACE__-__FULLNAME__-web-(canary-)?http@kubernetescrd\" | json | DownstreamStatus=~\"5..\" [$__range])) or vector(0)",
           "queryType": "instant"
         }
       ],
@@ -223,7 +223,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum(count_over_time({namespace=\"ingress\", container=\"traefik\"} |= \"__NAMESPACE__-__FULLNAME__-web-http@kubernetes\" | json | RequestMethod=\"POST\" | DownstreamStatus=~\"2..\" [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({namespace=\"ingress\", container=\"traefik\"} |~ \"__NAMESPACE__-__FULLNAME__-web-(canary-)?http@kubernetescrd\" | json | RequestMethod=\"POST\" | DownstreamStatus=~\"2..\" [$__range])) or vector(0)",
           "queryType": "instant"
         }
       ],
@@ -280,7 +280,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(traefik_service_request_duration_seconds_bucket{exported_service=\"__NAMESPACE__-__FULLNAME__-web-http@kubernetes\", le=\"0.1\"}[$__range])) / sum(increase(traefik_service_request_duration_seconds_count{exported_service=\"__NAMESPACE__-__FULLNAME__-web-http@kubernetes\"}[$__range]))",
+          "expr": "sum(increase(traefik_service_request_duration_seconds_bucket{exported_service=~\"__NAMESPACE__-__FULLNAME__-web-(canary-)?http@kubernetescrd\", le=\"0.1\"}[$__range])) / sum(increase(traefik_service_request_duration_seconds_count{exported_service=~\"__NAMESPACE__-__FULLNAME__-web-(canary-)?http@kubernetescrd\"}[$__range]))",
           "instant": true,
           "range": false
         }
@@ -410,7 +410,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (code) (rate(traefik_service_requests_total{exported_service=\"__NAMESPACE__-__FULLNAME__-web-http@kubernetes\"}[$__rate_interval]))",
+          "expr": "sum by (code) (rate(traefik_service_requests_total{exported_service=~\"__NAMESPACE__-__FULLNAME__-web-(canary-)?http@kubernetescrd\"}[$__rate_interval]))",
           "legendFormat": "{{code}}"
         }
       ],
@@ -553,10 +553,10 @@
       }
     },
     {
-      "id": 9,
+      "id": 12,
       "type": "timeseries",
-      "title": "Temps de réponse moyen",
-      "description": "Mesuré par Traefik, base de données comprise.",
+      "title": "Canary : part du trafic",
+      "description": "Pendant une release, la nouvelle version reçoit 10 %, puis 50 %, puis tout le trafic.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -574,7 +574,186 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(traefik_service_request_duration_seconds_sum{exported_service=\"__NAMESPACE__-__FULLNAME__-web-http@kubernetes\"}[$__rate_interval])) / sum(rate(traefik_service_request_duration_seconds_count{exported_service=\"__NAMESPACE__-__FULLNAME__-web-http@kubernetes\"}[$__rate_interval]))",
+          "expr": "sum(rate(traefik_service_requests_total{exported_service=\"__NAMESPACE__-__FULLNAME__-web-http@kubernetescrd\"}[$__rate_interval])) / sum(rate(traefik_service_requests_total{exported_service=~\"__NAMESPACE__-__FULLNAME__-web-(canary-)?http@kubernetescrd\"}[$__rate_interval]))",
+          "legendFormat": "version stable"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(traefik_service_requests_total{exported_service=\"__NAMESPACE__-__FULLNAME__-web-canary-http@kubernetescrd\"}[$__rate_interval])) / sum(rate(traefik_service_requests_total{exported_service=~\"__NAMESPACE__-__FULLNAME__-web-(canary-)?http@kubernetescrd\"}[$__rate_interval]))",
+          "legendFormat": "nouvelle version"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          },
+          "min": 0,
+          "max": 1
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "version stable"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "nouvelle version"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Canary : part des réponses en erreur 5xx",
+      "description": "Au-dessus de 5 % pour la nouvelle version, la release est annulée.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(sum(rate(traefik_service_requests_total{exported_service=\"__NAMESPACE__-__FULLNAME__-web-http@kubernetescrd\", code=~\"5..\"}[$__rate_interval])) or vector(0)) / (sum(rate(traefik_service_requests_total{exported_service=\"__NAMESPACE__-__FULLNAME__-web-http@kubernetescrd\"}[$__rate_interval])) > 0)",
+          "legendFormat": "version stable"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(sum(rate(traefik_service_requests_total{exported_service=\"__NAMESPACE__-__FULLNAME__-web-canary-http@kubernetescrd\", code=~\"5..\"}[$__rate_interval])) or vector(0)) / (sum(rate(traefik_service_requests_total{exported_service=\"__NAMESPACE__-__FULLNAME__-web-canary-http@kubernetescrd\"}[$__rate_interval])) > 0)",
+          "legendFormat": "nouvelle version"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "version stable"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "nouvelle version"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Temps de réponse moyen",
+      "description": "Mesuré par Traefik, base de données comprise.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(traefik_service_request_duration_seconds_sum{exported_service=~\"__NAMESPACE__-__FULLNAME__-web-(canary-)?http@kubernetescrd\"}[$__rate_interval])) / sum(rate(traefik_service_request_duration_seconds_count{exported_service=~\"__NAMESPACE__-__FULLNAME__-web-(canary-)?http@kubernetescrd\"}[$__rate_interval]))",
           "legendFormat": "moyenne"
         }
       ],
@@ -612,7 +791,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 12,
+        "y": 20,
         "w": 12,
         "h": 8
       },
@@ -700,7 +879,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 20,
+        "y": 28,
         "w": 24,
         "h": 9
       },

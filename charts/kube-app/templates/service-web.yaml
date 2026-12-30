@@ -14,3 +14,21 @@ spec:
       port: {{ .Values.service.port }}
       targetPort: http
       protocol: TCP
+---
+# New version during a canary release. Argo Rollouts adds to both selectors the
+# hash of the version they must reach.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "kube-app.fullname" . }}-web-canary
+  labels:
+    {{- include "kube-app.labels" (dict "ctx" . "component" "web") | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "kube-app.selectorLabels" (dict "ctx" . "component" "web") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http
+      protocol: TCP

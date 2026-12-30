@@ -18,10 +18,10 @@ ArgoCD déploie `deploy/overlays/prod` dans le namespace `app`. L'Application `k
 | -1 | SealedSecrets `kube-app-env`, `kube-app-db-root`, `kube-app-db-backup`, `ghcr-pull` | `APP_KEY`, mots de passe, pull secret GHCR |
 | 0 | InnoDBCluster `kube-app` (1 serveur, 1 router), PVC sur `efs-nfs` | MySQL. ArgoCD attend qu'il soit `ONLINE`. |
 | 0 | Deployment `kube-app-db-watchdog` | Si MySQL reste `OFFLINE` plus de 90 s après un arrêt des VM, relance la réplication de groupe. L'opérateur ne le fait que s'il démarre avant MySQL. Un seul serveur MySQL accepté. |
-| 0 | ConfigMaps (dont le dashboard Grafana), Service, Ingress TLS, PDB, NetworkPolicies, CronJob, PVC de sauvegarde | |
+| 0 | ConfigMaps (dont le dashboard Grafana), Services stable et canary, IngressRoute, TraefikService, certificat TLS, AnalysisTemplate, PDB, NetworkPolicies, CronJob, PVC de sauvegarde | |
 | 1 | Job `kube-app-db-setup` (hook) | Crée la base `app` et les utilisateurs `app` et `backup` (idempotent) |
 | 2 | Job `kube-app-migrate` (hook) | `php artisan migrate --force` avec l'image de la version déployée |
-| 3 | Deployment `kube-app-web` | 2 replicas sur des nœuds différents, rolling update `maxUnavailable: 0` |
+| 3 | Rollout `kube-app-web` | 2 replicas sur des nœuds différents, release canary (Argo Rollouts) : voir [release.md](release.md) |
 
 L'app joint MySQL par le router : `kube-app.app.svc:3306`.
 
@@ -45,7 +45,7 @@ curl -s https://app.<ip-kube-1-avec-tirets>.sslip.io/api/counter/count
 
 ## Dashboard Grafana
 
-`https://grafana.<ip-kube-1-avec-tirets>.sslip.io`, dashboard **Kube App** : pods prêts, version servie, erreurs, clics, latence, mémoire, sauvegarde et logs. Source : `charts/kube-app/dashboards/kube-app.json`, chargé par Grafana grâce au label `grafana_dashboard` de la ConfigMap. Une modification passe par Git.
+`https://grafana.<ip-kube-1-avec-tirets>.sslip.io`, dashboard **Kube App** : pods prêts, version servie, erreurs, clics, latence, mémoire, sauvegarde, logs, et pendant une release la part du trafic et des erreurs de chaque version. Source : `charts/kube-app/dashboards/kube-app.json`, chargé par Grafana grâce au label `grafana_dashboard` de la ConfigMap. Une modification passe par Git.
 
 - Les erreurs 5xx et les clics viennent des logs d'accès de Traefik (Loki) : Prometheus rate le premier événement d'une série neuve.
 - Pas de p95 : Traefik mesure la latence par paliers trop larges (0,1 / 0,3 / 1,2 / 5 s). Le dashboard montre la moyenne et la part de requêtes sous 100 ms.

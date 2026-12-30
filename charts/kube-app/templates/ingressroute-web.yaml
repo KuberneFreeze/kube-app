@@ -1,0 +1,21 @@
+{{- if .Values.ingress.enabled }}
+---
+# An IngressRoute and not an Ingress: only a TraefikService can split the
+# traffic by weight. The certificate is declared in certificate-web.yaml.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ include "kube-app.fullname" . }}-web
+  labels:
+    {{- include "kube-app.labels" (dict "ctx" . "component" "web") | nindent 4 }}
+spec:
+  entryPoints: [websecure]
+  routes:
+    - kind: Rule
+      match: {{ printf "Host(`%s`)" .Values.ingress.host | quote }}
+      services:
+        - kind: TraefikService
+          name: {{ include "kube-app.fullname" . }}-web
+  tls:
+    secretName: {{ .Values.ingress.tlsSecretName | default (printf "%s-web-tls" (include "kube-app.fullname" .)) }}
+{{- end }}

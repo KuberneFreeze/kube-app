@@ -1,0 +1,28 @@
+{{- $service := printf "%s-%s-web-canary-http@kubernetescrd" .Release.Namespace (include "kube-app.fullname" .) }}
+---
+# Share of the requests that the new version answers with a 5xx, measured by
+# Traefik. No request at all counts as 0: a release at night still goes through.
+# If Prometheus does not answer, the release is cancelled.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: {{ include "kube-app.fullname" . }}-web-errors
+  labels:
+    {{- include "kube-app.labels" (dict "ctx" . "component" "web") | nindent 4 }}
+spec:
+  metrics:
+    - name: error-ratio
+      # Traefik is scraped every 30 s: earlier, there is nothing to compare.
+      initialDelay: 60s
+      interval: 20s
+      # Two bad measures cancel the release, not a single one.
+      failureLimit: 1
+      successCondition: result[0] <= {{ .Values.web.canary.maxErrorRatio }}
+      provider:
+        prometheus:
+          address: {{ .Values.web.canary.prometheusUrl }}
+          query: |
+            (
+              sum(rate(traefik_service_requests_total{exported_service="{{ $service }}", code=~"5.."}[90s]))
+              / (sum(rate(traefik_service_requests_total{exported_service="{{ $service }}"}[90s])) > 0)
+            ) or vector(0)

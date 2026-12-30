@@ -60,13 +60,22 @@ web:
     limits:
       memory: 256Mi
   podAnnotations: {}
+  # Canary release: share of the traffic given to a new version, step by step.
+  canary:
+    steps:
+      - setWeight: 10
+      - pause: { duration: 2m }
+      - setWeight: 50
+      - pause: { duration: 1m }
+    # The release is cancelled above this share of 5xx answers (0.05 = 5 %).
+    maxErrorRatio: 0.05
+    prometheusUrl: http://kps-kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090
 
 service:
   port: 80
 
 ingress:
   enabled: true
-  className: traefik
   host: app.example.invalid
   clusterIssuer: letsencrypt-staging
   # Empty: <release>-web-tls
