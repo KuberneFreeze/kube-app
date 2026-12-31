@@ -6,8 +6,11 @@ ARG COMPOSER_IMAGE=composer:2.11.3@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf
 
 # --- PHP runtime with the MySQL driver ---------------------------------------
 FROM ${PHP_IMAGE} AS runtime
-# Pull Debian security fixes published after the base image was built.
-RUN apt-get update \
+# Pull Debian security fixes published after the base image was built. The CI
+# passes the current date: otherwise its layer cache would keep old packages.
+ARG APT_REFRESH=unset
+RUN echo "security fixes as of: ${APT_REFRESH}" \
+    && apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 RUN docker-php-ext-install -j"$(nproc)" pdo_mysql \

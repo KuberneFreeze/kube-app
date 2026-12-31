@@ -122,9 +122,12 @@ jobs:
             *-faulty) faulty=true ;;
             *-buggy) buggy=true ;;
           esac
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "faulty=$faulty" >> "$GITHUB_OUTPUT"
-          echo "buggy=$buggy" >> "$GITHUB_OUTPUT"
+          {
+            echo "version=$version"
+            echo "faulty=$faulty"
+            echo "buggy=$buggy"
+            echo "today=$(date -u +%F)"
+          } >> "$GITHUB_OUTPUT"
       - name: Build image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -136,6 +139,7 @@ jobs:
             REVISION=${{ github.sha }}
             APP_FAULTY=${{ steps.args.outputs.faulty }}
             APP_BUGGY=${{ steps.args.outputs.buggy }}
+            APT_REFRESH=${{ steps.args.outputs.today }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Scan image (fails on fixable HIGH or CRITICAL)
@@ -165,6 +169,7 @@ jobs:
             REVISION=${{ github.sha }}
             APP_FAULTY=${{ steps.args.outputs.faulty }}
             APP_BUGGY=${{ steps.args.outputs.buggy }}
+            APT_REFRESH=${{ steps.args.outputs.today }}
           cache-from: type=gha
 
   # GitOps release: the only change is the image tag of the prod overlay (and
