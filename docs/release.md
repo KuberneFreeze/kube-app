@@ -88,8 +88,7 @@ Avec le canary, sur le lab AWS (31/12/2026) :
 |---|---|---|---|
 | Passage du Deployment au Rollout | 5 380 | 0 | en deux commits, certificat conservé |
 | `0.2.5` vers `0.3.0` | 5 915 | 0 | 2 min 30 entre le tag et les premiers 10 %, puis 3 min 10 jusqu'à 100 % |
-
-La version `-buggy` n'a pas encore été jouée sur AWS.
+| Version `0.3.2-buggy` | 20 465 | 124 (0,6 %) | 51,8 % puis 49,1 % d'erreurs mesurées, annulée 82 s après son arrivée à 10 % |
 
 Avec le canary, sur un cluster k3s local de 3 nœuds (31/12/2026) :
 
