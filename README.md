@@ -48,4 +48,4 @@ docker build -t kube-app:dev --build-arg VERSION=0.0.0-dev .
 git tag -a v1.0.0 -m "v1.0.0" && git push origin v1.0.0   # build, push GHCR, puis déploiement par ArgoCD
 ```
 
-Rollout progressif, version défaillante, retour arrière, script de charge : [docs/release.md](docs/release.md).
+Release canary, versions défaillante et buguée, retour arrière, script de charge : [docs/release.md](docs/release.md).

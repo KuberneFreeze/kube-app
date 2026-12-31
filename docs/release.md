@@ -80,14 +80,16 @@ git tag -a v1.3.0-buggy -m "buggy demo" && git push origin v1.3.0-buggy
 | `kubectl -n app get analysisrun` | `Running`, puis `Failed` à la deuxième mauvaise mesure |
 | ArgoCD | `Suspended`, puis `Degraded` |
 
-## Résultats mesurés (29/12/2026, lab AWS)
+## Résultats mesurés
+
+Avec le canary, sur le lab AWS (31/12/2026) :
 
 | Test | Requêtes | Erreurs | Constat |
 |---|---|---|---|
-| `0.2.2` vers `0.2.3` | 20 538 | 0 | environ 5 min entre le tag et la nouvelle version, bascule en 25 s, toujours 2 pods prêts |
-| `0.2.4-faulty`, puis retour à `0.2.3` | 37 378 | 0 | aucune réponse de la version défaillante, `Degraded` après 3 min, retour en 2 min 42 après le push |
+| Passage du Deployment au Rollout | 5 380 | 0 | en deux commits, certificat conservé |
+| `0.2.5` vers `0.3.0` | 5 915 | 0 | 2 min 30 entre le tag et les premiers 10 %, puis 3 min 10 jusqu'à 100 % |
 
-Avant le canary (Deployment en rolling update).
+La version `-buggy` n'a pas encore été jouée sur AWS.
 
 Avec le canary, sur un cluster k3s local de 3 nœuds (31/12/2026) :
 
@@ -98,6 +100,13 @@ Avec le canary, sur un cluster k3s local de 3 nœuds (31/12/2026) :
 | Version `-buggy` | 23 570 | 477 (2 %) | 50 % d'erreurs mesurées, annulée 80 s après son arrivée à 10 % |
 | Version `-faulty` | 30 348 | 0 | aucun trafic vers elle, annulée au bout du délai (vérifié à part, avec un délai de 40 s) |
 | Retour arrière par Git | | 0 | moins de 30 s |
+
+Avant le canary (Deployment en rolling update), sur le lab AWS (29/12/2026) :
+
+| Test | Requêtes | Erreurs | Constat |
+|---|---|---|---|
+| `0.2.2` vers `0.2.3` | 20 538 | 0 | environ 5 min entre le tag et la nouvelle version, bascule en 25 s, toujours 2 pods prêts |
+| `0.2.4-faulty`, puis retour à `0.2.3` | 37 378 | 0 | aucune réponse de la version défaillante, `Degraded` après 3 min, retour en 2 min 42 après le push |
 
 ## Revenir en arrière
 
