@@ -1,0 +1,83 @@
+---
+# Labels shared by every resource.
+partOf: pod-invaders
+# Empty: Helm. Set to "argocd" by the GitOps overlay.
+managedBy: ""
+
+image:
+  repository: ghcr.io/kubernefreeze/pod-invaders
+  # Empty: the chart appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# Pull secret of the private registry, in both namespaces (SealedSecrets of the
+# overlay).
+imagePullSecrets:
+  - name: ghcr-pull
+
+# Namespace of the target pods. The game servers may delete pods there and
+# nowhere else: the Role belongs to the platform (kube-infra
+# platform/game-onboarding), not to this chart.
+arenaNamespace: arena
+
+# Game servers. The number of replicas is set by the autoscaling.
+server:
+  terminationGracePeriodSeconds: 20
+  # Lets Traefik remove the pod from its endpoints before the players are told
+  # to reconnect.
+  preStopSleepSeconds: 5
+  resources:
+    requests:
+      cpu: 50m
+      memory: 48Mi
+    limits:
+      memory: 192Mi
+
+autoscaling:
+  # Needs KEDA (kube-infra platform/keda). Disabled: minReplicas servers.
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  playersPerServer: 10
+  prometheusUrl: http://kps-kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090
+
+# The enemies. 16 places on the field: 12 pods, and room for replacements.
+targets:
+  replicas: 12
+  resources:
+    requests:
+      cpu: 5m
+      memory: 16Mi
+    limits:
+      memory: 48Mi
+
+# Scores and messages between the servers. Nothing is stored on disk.
+valkey:
+  # Copy of docker.io/valkey/valkey in the private registry (see the game
+  # workflow): the admission policy refuses Docker Hub.
+  image: ghcr.io/kubernefreeze/valkey:9.2.2-alpine
+  maxMemory: 32mb
+  resources:
+    requests:
+      cpu: 20m
+      memory: 16Mi
+    limits:
+      memory: 64Mi
+
+ingress:
+  enabled: true
+  host: game.example.invalid
+  clusterIssuer: letsencrypt-staging
+  # Login in front of the big screen (oauth2-proxy, k8s-admins group only).
+  authAddress: http://oauth2-proxy.auth.svc.cluster.local/
+
+networkPolicy:
+  enabled: true
+  ingressNamespace: ingress
+  monitoringNamespace: monitoring
+  # Port of the Kubernetes API behind its Service.
+  apiServerPort: 6443
+
+monitoring:
+  # PodMonitor and Grafana dashboard.
+  enabled: true

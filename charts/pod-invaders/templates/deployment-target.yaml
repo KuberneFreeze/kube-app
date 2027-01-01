@@ -1,0 +1,72 @@
+---
+# The enemies. Kubernetes replaces each pod the players destroy: this is the
+# self-healing the game shows.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: invader
+  namespace: {{ .Values.arenaNamespace }}
+  labels:
+    {{- include "pod-invaders.labels" (dict "ctx" . "component" "target") | nindent 4 }}
+  annotations:
+    ignore-check.kube-linter.io/no-anti-affinity: "12 pods on 3 nodes: see topologySpreadConstraints"
+spec:
+  replicas: {{ .Values.targets.replicas }}
+  revisionHistoryLimit: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      # The field has 16 places for 12 pods.
+      maxUnavailable: 2
+      maxSurge: 2
+  selector:
+    matchLabels:
+      {{- include "pod-invaders.selectorLabels" (dict "ctx" . "component" "target") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "pod-invaders.labels" (dict "ctx" . "component" "target") | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "pod-invaders.fullname" . }}-target
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # Stops at once: a shot pod must disappear.
+      terminationGracePeriodSeconds: 2
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- include "pod-invaders.podSecurityContext" . | nindent 8 }}
+      # One colour per node in the game: keep the three of them on screen.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "pod-invaders.selectorLabels" (dict "ctx" . "component" "target") | nindent 14 }}
+      containers:
+        - name: target
+          image: {{ include "pod-invaders.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: [target]
+          ports:
+            - { name: http, containerPort: 8080, protocol: TCP }
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 1
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.targets.resources | nindent 12 }}
+          securityContext:
+            {{- include "pod-invaders.containerSecurityContext" . | nindent 12 }}

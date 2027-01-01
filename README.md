@@ -15,6 +15,10 @@ Déploiement, sauvegardes, vérifications : [docs/deploy.md](docs/deploy.md).
 | `deploy/` | Base et overlays kustomize lus par ArgoCD. |
 | `.github/workflows/` | CI : tests, audit, validation des manifests, scan, push sur GHCR (privé). |
 
+## Pod Invaders
+
+Le dépôt contient aussi un jeu multijoueur dont les ennemis sont de vrais pods du cluster : code dans `game/`, chart dans `charts/pod-invaders/`, déploiement dans `deploy/game/`. Jouer, développer, publier : [docs/game.md](docs/game.md).
+
 ## API
 
 | Méthode | Route | Rôle |

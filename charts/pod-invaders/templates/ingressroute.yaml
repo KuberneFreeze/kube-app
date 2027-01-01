@@ -1,0 +1,62 @@
+{{- if .Values.ingress.enabled }}
+{{- $name := include "pod-invaders.fullname" . }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ $name }}-tls
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pod-invaders.labels" (dict "ctx" . "component" "server") | nindent 4 }}
+spec:
+  secretName: {{ $name }}-tls
+  dnsNames:
+    - {{ .Values.ingress.host | quote }}
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: {{ required "ingress.clusterIssuer is required" .Values.ingress.clusterIssuer }}
+  usages:
+    - digital signature
+    - key encipherment
+---
+# Login with dex. oauth2-proxy only lets the k8s-admins group through.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ $name }}-login
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pod-invaders.labels" (dict "ctx" . "component" "screen") | nindent 4 }}
+spec:
+  forwardAuth:
+    address: {{ .Values.ingress.authAddress }}
+    trustForwardHeader: true
+---
+# Two ports, one host. The phones are public (the code of the QR code is the
+# key), the big screen and its buttons need a login.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pod-invaders.labels" (dict "ctx" . "component" "server") | nindent 4 }}
+spec:
+  entryPoints: [websecure]
+  routes:
+    - kind: Rule
+      match: {{ printf "Host(`%s`) && PathPrefix(`/screen`)" .Values.ingress.host | quote }}
+      middlewares:
+        - name: {{ $name }}-login
+      services:
+        - name: {{ $name }}-server
+          port: screen
+    - kind: Rule
+      match: {{ printf "Host(`%s`)" .Values.ingress.host | quote }}
+      services:
+        - name: {{ $name }}-server
+          port: player
+  tls:
+    secretName: {{ $name }}-tls
+{{- end }}

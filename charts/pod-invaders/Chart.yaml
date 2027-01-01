@@ -1,0 +1,12 @@
+---
+apiVersion: v2
+name: pod-invaders
+description: Multiplayer shooter whose enemies are real Kubernetes pods.
+type: application
+# Chart version: bumped on any change of this chart.
+version: 0.1.0
+# Application version: image tag, set by the release workflow.
+appVersion: "0.1.0"
+home: https://github.com/KuberneFreeze/kube-app
+sources:
+  - https://github.com/KuberneFreeze/kube-app

@@ -1,0 +1,18 @@
+{{- if .Values.monitoring.enabled }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ include "pod-invaders.fullname" . }}-server
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pod-invaders.labels" (dict "ctx" . "component" "server") | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "pod-invaders.selectorLabels" (dict "ctx" . "component" "server") | nindent 6 }}
+  podMetricsEndpoints:
+    - port: metrics
+      # Short: the autoscaling follows the number of players.
+      interval: 10s
+{{- end }}

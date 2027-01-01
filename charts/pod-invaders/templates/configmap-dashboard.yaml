@@ -1,0 +1,20 @@
+{{- if .Values.monitoring.enabled }}
+---
+# Grafana dashboard, loaded by the sidecar of the platform Grafana. The JSON is
+# not a template: its {{ "{{label}}" }} legends belong to Grafana.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "pod-invaders.fullname" . }}-dashboard
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pod-invaders.labels" (dict "ctx" . "component" "dashboard") | nindent 4 }}
+    grafana_dashboard: "1"
+data:
+  {{ include "pod-invaders.fullname" . }}.json: |
+    {{- .Files.Get "dashboards/pod-invaders.json"
+      | replace "__NAMESPACE__" .Release.Namespace
+      | replace "__FULLNAME__" (include "pod-invaders.fullname" .)
+      | replace "__ARENA__" .Values.arenaNamespace
+      | nindent 4 }}
+{{- end }}

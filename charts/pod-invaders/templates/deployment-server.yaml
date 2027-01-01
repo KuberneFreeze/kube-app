@@ -1,0 +1,102 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pod-invaders.fullname" . }}-server
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pod-invaders.labels" (dict "ctx" . "component" "server") | nindent 4 }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.autoscaling.minReplicas }}
+  {{- end }}
+  revisionHistoryLimit: 2
+  progressDeadlineSeconds: 180
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      {{- include "pod-invaders.selectorLabels" (dict "ctx" . "component" "server") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "pod-invaders.labels" (dict "ctx" . "component" "server") | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "pod-invaders.fullname" . }}-server
+      # Reads and deletes the pods of the arena.
+      automountServiceAccountToken: true
+      terminationGracePeriodSeconds: {{ .Values.server.terminationGracePeriodSeconds }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- include "pod-invaders.podSecurityContext" . | nindent 8 }}
+      # Preferred, not required: there can be more servers than nodes.
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    {{- include "pod-invaders.selectorLabels" (dict "ctx" . "component" "server") | nindent 20 }}
+      containers:
+        - name: server
+          image: {{ include "pod-invaders.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: [serve]
+          env:
+            - name: VALKEY_ADDR
+              value: {{ printf "%s-valkey:6379" (include "pod-invaders.fullname" .) | quote }}
+            - name: ARENA_NAMESPACE
+              value: {{ .Values.arenaNamespace | quote }}
+            - name: PUBLIC_URL
+              value: {{ printf "https://%s" .Values.ingress.host | quote }}
+            - name: GOMEMLIMIT
+              value: 150MiB
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          ports:
+            - { name: player, containerPort: 8080, protocol: TCP }
+            - { name: screen, containerPort: 8081, protocol: TCP }
+            - { name: metrics, containerPort: 9090, protocol: TCP }
+          startupProbe:
+            httpGet:
+              path: /readyz
+              port: metrics
+            periodSeconds: 1
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: metrics
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          # Never depends on Valkey.
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: {{ .Values.server.preStopSleepSeconds }}
+          resources:
+            {{- toYaml .Values.server.resources | nindent 12 }}
+          securityContext:
+            {{- include "pod-invaders.containerSecurityContext" . | nindent 12 }}

@@ -1,0 +1,15 @@
+---
+# Neutral base: the pod-invaders chart with its default production values.
+# It creates resources in two namespaces (game and arena): no "namespace:" here,
+# nor in the overlays.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+helmGlobals:
+  chartHome: ../../../charts
+helmCharts:
+  - name: pod-invaders
+    releaseName: pod-invaders
+    namespace: game
+    # Explicit values file: kustomize may only read files below this folder.
+    valuesFile: values.yaml
+    skipTests: true

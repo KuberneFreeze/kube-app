@@ -1,0 +1,15 @@
+---
+# A node drain never stops every game server at once.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "pod-invaders.fullname" . }}-server
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pod-invaders.labels" (dict "ctx" . "component" "server") | nindent 4 }}
+spec:
+  minAvailable: 1
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels:
+      {{- include "pod-invaders.selectorLabels" (dict "ctx" . "component" "server") | nindent 6 }}

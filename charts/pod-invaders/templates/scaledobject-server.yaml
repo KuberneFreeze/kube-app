@@ -1,0 +1,39 @@
+{{- if .Values.autoscaling.enabled }}
+---
+# One more server for every {{ .Values.autoscaling.playersPerServer }} players. CPU would not do: a few phones use none.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ include "pod-invaders.fullname" . }}-server
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pod-invaders.labels" (dict "ctx" . "component" "server") | nindent 4 }}
+spec:
+  scaleTargetRef:
+    name: {{ include "pod-invaders.fullname" . }}-server
+  minReplicaCount: {{ .Values.autoscaling.minReplicas }}
+  maxReplicaCount: {{ .Values.autoscaling.maxReplicas }}
+  pollingInterval: 10
+  # Prometheus does not answer: keep the minimum.
+  fallback:
+    failureThreshold: 3
+    replicas: {{ .Values.autoscaling.minReplicas }}
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleUp:
+          stabilizationWindowSeconds: 0
+          policies:
+            - { type: Pods, value: 4, periodSeconds: 15 }
+        # Short, so that a demo shows the way back too.
+        scaleDown:
+          stabilizationWindowSeconds: 60
+          policies:
+            - { type: Pods, value: 2, periodSeconds: 15 }
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: {{ .Values.autoscaling.prometheusUrl }}
+        query: {{ printf "sum(invaders_players{namespace=%q})" .Release.Namespace | quote }}
+        threshold: {{ .Values.autoscaling.playersPerServer | quote }}
+{{- end }}

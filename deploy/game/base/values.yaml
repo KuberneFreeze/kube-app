@@ -1,0 +1,7 @@
+---
+# Overrides of charts/pod-invaders/values.yaml common to every environment.
+managedBy: argocd
+ingress:
+  # Replaced by each overlay.
+  host: game.example.invalid
+  clusterIssuer: letsencrypt-prod

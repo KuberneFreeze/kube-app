@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pod Invaders, grand écran</title>
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script type="module" src="/assets/screen.js"></script>
+</head>
+<body class="screen">
+  <main class="arena">
+    <canvas id="field" aria-label="Terrain de jeu"></canvas>
+    <div class="title" id="title">
+      <h1 class="pixel">Pod Invaders</h1>
+      <p>Chaque créature est un vrai pod du cluster. Si tu la détruis, Kubernetes en crée une autre.</p>
+    </div>
+    <div class="count pixel" id="count" hidden></div>
+  </main>
+  <aside>
+    <div class="time pixel" id="time" role="timer"></div>
+    <section class="join">
+      <img id="qr" alt="QR code pour rejoindre la partie">
+      <div>
+        <h2>Scanne pour jouer</h2>
+        <div class="code pixel" id="code"></div>
+        <p id="players"></p>
+      </div>
+    </section>
+    <section class="board">
+      <h2>Meilleurs scores</h2>
+      <ol id="board"></ol>
+    </section>
+    <section class="feed">
+      <h2 id="kills"></h2>
+      <ul id="feed"></ul>
+    </section>
+    <div class="controls">
+      <button class="primary" id="start">Lancer 90 s</button>
+      <button id="stop">Arrêter</button>
+      <label>Bots
+        <select id="bots"><option>0</option><option>10</option><option>25</option><option>50</option></select>
+      </label>
+      <button id="new-code">Changer le code</button>
+    </div>
+  </aside>
+  <dl class="nodes" id="nodes"></dl>
+</body>
+</html>

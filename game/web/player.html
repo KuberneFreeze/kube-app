@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Pod Invaders</title>
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script type="module" src="/assets/player.js"></script>
+</head>
+<body>
+  <div class="player" id="game">
+    <header>
+      <span class="name" id="name"></span>
+      <span class="numbers pixel"><span class="time" id="time"></span><span id="score">0</span></span>
+    </header>
+    <main>
+      <canvas id="field" aria-label="Terrain de jeu"></canvas>
+      <div class="message" id="message" role="status" hidden>
+        <div class="pixel" id="headline"></div>
+        <p id="detail"></p>
+      </div>
+    </main>
+    <footer>Glisse ton doigt pour viser. Le canon tire tant que tu touches l’écran.</footer>
+  </div>
+  <section class="entry" id="entry" hidden>
+    <h1 class="pixel">Pod Invaders</h1>
+    <p id="entry-text">Scanne le QR code du grand écran, ou tape le code affiché dessous.</p>
+    <form id="entry-form">
+      <label for="code">Code de la partie</label>
+      <input id="code" name="c" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+      <button class="primary">Jouer</button>
+    </form>
+  </section>
+</body>
+</html>

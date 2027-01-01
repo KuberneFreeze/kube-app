@@ -1,0 +1,68 @@
+---
+# One instance, in memory only. If it restarts, the scores of the current game
+# are lost and the servers reconnect by themselves.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pod-invaders.fullname" . }}-valkey
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pod-invaders.labels" (dict "ctx" . "component" "valkey") | nindent 4 }}
+  annotations:
+    ignore-check.kube-linter.io/minimum-three-replicas: "short-lived game data"
+spec:
+  replicas: 1
+  revisionHistoryLimit: 1
+  # Two instances at once would split the players in two games.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "pod-invaders.selectorLabels" (dict "ctx" . "component" "valkey") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "pod-invaders.labels" (dict "ctx" . "component" "valkey") | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "pod-invaders.fullname" . }}-valkey
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 5
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- include "pod-invaders.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: valkey
+          image: {{ .Values.valkey.image }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [valkey-server]
+          args:
+            - --save
+            - ""
+            - --appendonly
+            - "no"
+            - --maxmemory
+            - {{ .Values.valkey.maxMemory | quote }}
+            # No password: the NetworkPolicy only lets the game servers in, and
+            # there is nothing but scores to read.
+            - --protected-mode
+            - "no"
+          ports:
+            - { name: valkey, containerPort: 6379, protocol: TCP }
+          readinessProbe:
+            exec:
+              command: [valkey-cli, ping]
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            tcpSocket:
+              port: valkey
+            periodSeconds: 10
+            timeoutSeconds: 3
+          resources:
+            {{- toYaml .Values.valkey.resources | nindent 12 }}
+          securityContext:
+            {{- include "pod-invaders.containerSecurityContext" . | nindent 12 }}
