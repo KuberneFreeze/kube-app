@@ -151,7 +151,7 @@
       "id": 4,
       "type": "stat",
       "title": "Remplacement d'un pod (médiane)",
-      "description": "Entre la suppression du pod et son remplaçant prêt.",
+      "description": "Entre la création du remplaçant et son état prêt.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

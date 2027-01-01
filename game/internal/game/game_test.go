@@ -221,6 +221,10 @@ func TestGameOnTwoServers(t *testing.T) {
 				kills.Add(1)
 			case "born":
 				births.Add(1)
+				// A fake pod takes 1.8 s to start, however many are destroyed.
+				if ms := message.E.Ms; ms < 1700 || ms > 2800 {
+					t.Errorf("replacement measured at %d ms, want about 1800", ms)
+				}
 			}
 		}
 	}()

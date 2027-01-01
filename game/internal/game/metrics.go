@@ -23,7 +23,7 @@ var (
 		Name: "invaders_dropped_jobs_total", Help: "Messages dropped because Valkey was too slow.",
 	})
 	repairSeconds = promauto.NewHistogram(prometheus.HistogramOpts{
-		Name: "invaders_repair_seconds", Help: "Time between the deletion of a pod and its ready replacement.",
+		Name: "invaders_repair_seconds", Help: "Time for a replacement pod to be ready.",
 		Buckets: []float64{0.5, 1, 1.5, 2, 3, 4, 6, 10, 20, 60},
 	})
 )

@@ -76,6 +76,7 @@ type enemy struct {
 	Pod
 	slot     int
 	hits     int
+	seenAt   int64 // first time this pod was listed
 	dyingEnd int64 // the pod is queued for deletion: shots go through it
 }
 
@@ -104,7 +105,6 @@ type Hub struct {
 	bombs   []bomb
 	enemies map[string]*enemy
 	others  map[string]Event // last positions sent by the other servers
-	deaths  []int64          // deletions waiting for their replacement
 	repairs []int64          // last replacement times, in ms
 	shared  Shared
 	synced  bool
@@ -271,19 +271,22 @@ func (h *Hub) setPods(pods []Pod, slots map[string]int) {
 	for _, pod := range pods {
 		e, known := h.enemies[pod.UID]
 		if !known {
-			e = &enemy{}
+			e = &enemy{seenAt: now}
 		}
 		becameReady := pod.Ready && !e.Ready
 		e.Pod, e.slot = pod, slots[pod.UID]
 		enemies[pod.UID] = e
-		if h.synced && becameReady && len(h.deaths) > 0 {
-			ms := now - h.deaths[0]
-			h.deaths = h.deaths[1:]
-			h.repairs = append(h.repairs, ms)
-			if len(h.repairs) > 20 {
-				h.repairs = h.repairs[1:]
+		if h.synced && becameReady {
+			// Kubernetes creates the replacement within a few milliseconds of the
+			// deletion: its own start is the repair time. Zero: listed once ready.
+			ms := now - e.seenAt
+			if ms > 0 {
+				h.repairs = append(h.repairs, ms)
+				if len(h.repairs) > 20 {
+					h.repairs = h.repairs[1:]
+				}
+				repairSeconds.Observe(float64(ms) / 1000)
 			}
-			repairSeconds.Observe(float64(ms) / 1000)
 			h.broadcast("ev", Event{Kind: "born", At: now, Slot: e.slot, UID: pod.UID, Pod: pod.Name, Node: pod.Node, Ms: ms})
 		}
 	}
@@ -583,11 +586,6 @@ func (h *Hub) receive(e Event) {
 				target.dyingEnd = e.At + 8000
 			}
 		}
-	case "kill":
-		for len(h.deaths) > 0 && e.At-h.deaths[0] > 60000 {
-			h.deaths = h.deaths[1:]
-		}
-		h.deaths = append(h.deaths, e.At)
 	}
 	h.broadcast("ev", e)
 }

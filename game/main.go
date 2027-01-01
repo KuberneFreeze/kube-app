@@ -108,6 +108,9 @@ func serve(ctx context.Context) error {
 	case err = <-failed:
 	case <-done:
 	}
+	// Shutdown does not wait for the WebSockets: leave them the time to say
+	// goodbye, so that the players reconnect at once.
+	time.Sleep(300 * time.Millisecond)
 	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	for _, listener := range listeners {

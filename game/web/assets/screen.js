@@ -29,7 +29,7 @@ function item(text, className) {
 function feed(event) {
   let li = null;
   if (event.k === 'kill') li = item(`${event.n} a détruit ${short(event.pod)}`);
-  if (event.k === 'born') li = item(`Kubernetes a créé ${short(event.pod)} en ${seconds(event.ms)}`, 'repair');
+  if (event.k === 'born') li = item(`Kubernetes a créé ${short(event.pod)}${event.ms ? ` en ${seconds(event.ms)}` : ''}`, 'repair');
   if (!li) return;
   $('feed').prepend(li);
   while ($('feed').children.length > 14) $('feed').lastChild.remove();
