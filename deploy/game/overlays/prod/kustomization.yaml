@@ -12,7 +12,7 @@ resources:
 # Version deployed. Updated by scripts/set-version.sh (release job of the CI).
 images:
   - name: ghcr.io/kubernefreeze/pod-invaders
-    newTag: "0.1.0"
+    newTag: "0.1.1"
 patches:
   # Public host name of the game on this cluster.
   - target:
